@@ -2,12 +2,12 @@ import Foundation
 
 enum SelectionPublisher {
 
-    private static var fileURL: URL {
-
-        SharedContainer.containerURL
-            .appendingPathComponent("selected_code.json")
-
-    }
+//    private static var fileURL: URL {
+//
+//        SharedContainer.containerURL
+//            .appendingPathComponent("selected_code.json")
+//
+//    }
 
     static func publish(
         _ selection: CodeSelection
@@ -22,10 +22,8 @@ enum SelectionPublisher {
         let data = try encoder.encode(selection)
 
         try data.write(
-            to: fileURL,
-            options: .atomic
+            to: SharedContainer.selectionFileURL
         )
-
     }
 
 }

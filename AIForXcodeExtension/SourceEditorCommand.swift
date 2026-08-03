@@ -1,48 +1,39 @@
 import Foundation
 import XcodeKit
-import OSLog
 
 final class SourceEditorCommand: NSObject, XCSourceEditorCommand {
     func perform(
         with invocation: XCSourceEditorCommandInvocation,
         completionHandler: @escaping (Error?) -> Void
     ) {
-        
         let buffer = invocation.buffer
-        guard let selection = buffer.selections.firstObject as? XCSourceTextRange else {
+        guard
+            let selectionRange = buffer.selections.firstObject as? XCSourceTextRange
+        else {
             completionHandler(nil)
             return
         }
-        let selectedCode = selectedText(
+        let code = selectedText(
             from: buffer,
-            range: selection
+            range: selectionRange
         )
-        guard !selectedCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        guard !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             completionHandler(nil)
             return
         }
-        
-        Task{
-            let prompt = PromptBuilder.explain(code: selectedCode)
-            do {
-                
-                let client = OllamaClient()
-                let response = try await client.generate(prompt: prompt)
-                
-//                let replacementLines = response.components(separatedBy: .newlines)
-                
-                replaceSelection(
-                    in: buffer,
-                    range: selection,
-                    with: response
-                )
-
-                
-                completionHandler(nil)
-                
-            } catch {
-                completionHandler(error)
-            }
+        let selection = CodeSelection(
+            language: "swift",
+            fileName: "Current.swift",
+            selectedCode: code,
+            timestamp: Date(),
+            projectName: nil
+        )
+        do {
+            try SelectionPublisher.publish(selection)
+            completionHandler(nil)
+        } catch {
+            print("Failed to publish selection:", error)
+            completionHandler(error)
         }
     }
     
@@ -116,45 +107,30 @@ final class SourceEditorCommand: NSObject, XCSourceEditorCommand {
             
             let start = line.index(line.startIndex, offsetBy: startColumn)
             let end = line.index(line.startIndex, offsetBy: endColumn)
-            
+
             return String(line[start..<end])
         }
-        
         for lineNumber in startLine...min(endLine, buffer.lines.count - 1) {
-            
             guard let line = buffer.lines[lineNumber] as? String else {
                 continue
             }
-            
             let piece: String
-            
             if lineNumber == startLine {
-                
                 guard startColumn <= line.count else { continue }
-                
                 let start = line.index(line.startIndex,
                                        offsetBy: startColumn)
-                
                 piece = String(line[start...])
-                
             } else if lineNumber == endLine {
-                
                 guard endColumn <= line.count else { continue }
                 
                 let end = line.index(line.startIndex,
                                      offsetBy: endColumn)
-                
                 piece = String(line[..<end])
-                
             } else {
-                
                 piece = line
-                
             }
-            
             result += piece
         }
-        
         return result
     }
 

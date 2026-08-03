@@ -1,21 +1,29 @@
 import Combine
 import Foundation
 
-@MainActor
 final class ConversationViewModel: ObservableObject {
     
-    @Published var selectedCode = """
-        func greet() {
-            print("Hello")
+    init() {
+
+        watcher.onSelectionChanged = { [weak self] selection in
+            guard let self else { return }
+
+            self.selectedCode = selection.selectedCode
         }
-        """
 
+        if let selection = watcher.loadCurrentSelection() {
+            selectedCode = selection.selectedCode
+        }
+
+        watcher.start()
+    }
+    
+    @Published var selectedCode = ""
     @Published var response = ""
-
     @Published var prompt = ""
-
     @Published var isLoading = false
     
+    private let watcher = SelectionWatcher()
     private let client = OllamaClient()
 
     func generateResponse() async {
@@ -49,5 +57,7 @@ final class ConversationViewModel: ObservableObject {
             """
         }
     }
-
+    deinit {
+        watcher.stop()
+    }
 }

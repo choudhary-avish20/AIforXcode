@@ -57,37 +57,6 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
-		07CA305C301B21DE006BE639 /* Exceptions for "Shared" folder in "AIForXcodeExtension" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				Configuration/AIConfiguration.swift,
-				Configuration/SharedContainer.swift,
-				Networking/AIModel.swift,
-				Networking/OllamaClient.swift,
-				Networking/OllamaModels.swift,
-				Prompts/PromptBuilder.swift,
-			);
-			target = 07F606DA301776F600AFDD2F /* AIForXcodeExtension */;
-		};
-		07CA3060301B26EE006BE639 /* Exceptions for "Shared" folder in "AIForXcode" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				Configuration/AIConfiguration.swift,
-				Configuration/SharedContainer.swift,
-				Networking/AIModel.swift,
-				Networking/OllamaClient.swift,
-				Networking/OllamaModels.swift,
-				Prompts/PromptBuilder.swift,
-			);
-			target = 07F606C8301776DD00AFDD2F /* AIForXcode */;
-		};
-		07CA309E301B4862006BE639 /* Exceptions for "Shared" folder in "AI Companion" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				Services/SelectionWatcher.swift,
-			);
-			target = 07617F6D3019CD8B00108BC5 /* AI Companion */;
-		};
 		07F606EA301776F600AFDD2F /* Exceptions for "AIForXcodeExtension" folder in "AIForXcodeExtension" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -97,25 +66,9 @@
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
-/* Begin PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet section */
-		07CA309F301B4862006BE639 /* Exceptions for "Shared" folder in "Copy Bundle Resources" phase from "AI Companion" target */ = {
-			isa = PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet;
-			buildPhase = 07617F6C3019CD8B00108BC5 /* Resources */;
-			membershipExceptions = (
-				Services/SelectionWatcher.swift,
-			);
-		};
-/* End PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet section */
-
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		07CA305B301B21CD006BE639 /* Shared */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			exceptions = (
-				07CA3060301B26EE006BE639 /* Exceptions for "Shared" folder in "AIForXcode" target */,
-				07CA305C301B21DE006BE639 /* Exceptions for "Shared" folder in "AIForXcodeExtension" target */,
-				07CA309E301B4862006BE639 /* Exceptions for "Shared" folder in "AI Companion" target */,
-				07CA309F301B4862006BE639 /* Exceptions for "Shared" folder in "Copy Bundle Resources" phase from "AI Companion" target */,
-			);
 			path = Shared;
 			sourceTree = "<group>";
 		};
@@ -238,6 +191,7 @@
 				07F606E8301776F600AFDD2F /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
+				07CA305B301B21CD006BE639 /* Shared */,
 				07F606CB301776DD00AFDD2F /* AIForXcode */,
 			);
 			name = AIForXcode;
@@ -261,6 +215,7 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
+				07CA305B301B21CD006BE639 /* Shared */,
 				07F606E1301776F600AFDD2F /* AIForXcodeExtension */,
 			);
 			name = AIForXcodeExtension;
