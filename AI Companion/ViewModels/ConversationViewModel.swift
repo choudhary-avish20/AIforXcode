@@ -1,55 +1,76 @@
 import Combine
 import Foundation
 
+@MainActor
 final class ConversationViewModel: ObservableObject {
     
-    init() {
-
-        watcher.onSelectionChanged = { [weak self] selection in
-            guard let self else { return }
-
-            self.selectedCode = selection.selectedCode
-        }
-
-        if let selection = watcher.loadCurrentSelection() {
-            selectedCode = selection.selectedCode
-        }
-
-        watcher.start()
-    }
-    
     @Published var selectedCode = ""
+    @Published var selectedLanguage = "Swift"
     @Published var response = ""
     @Published var prompt = ""
     @Published var isLoading = false
     
     private let watcher = SelectionWatcher()
+    private let conversationEngine = ConversationEngine()
     private let client = OllamaClient()
 
-    func generateResponse() async {
+    init() {
+        watcher.onSelectionChanged = { [weak self] selection in
+            guard let self else { return }
+            self.handleSelection(selection)
+        }
+        
+        watcher.start()
+        
+        if let initialSelection = watcher.loadCurrentSelection() {
+            handleSelection(initialSelection)
+        }
+    }
+    
+    private func handleSelection(_ selection: CodeSelection) {
+        conversationEngine.handleSelection(selection)
+        selectedCode = conversationEngine.currentSession?.selectedCode ?? ""
+        selectedLanguage = selection.language.capitalized
+        
+        if !selectedCode.isEmpty && response.isEmpty {
+            Task {
+                await generateResponse(userPromptOverride: "")
+            }
+        }
+    }
 
-        let userPrompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+    func generateResponse(userPromptOverride: String? = nil) async {
+        let userPrompt = userPromptOverride ?? prompt.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        guard !selectedCode.isEmpty, !userPrompt.isEmpty else {
+        guard !selectedCode.isEmpty else {
             return
         }
 
-        // Clear immediately so the field empties as soon as send/enter is triggered.
-        prompt = ""
+        if userPromptOverride == nil {
+            prompt = ""
+        }
 
         isLoading = true
         defer { isLoading = false }
 
         do {
-
+            guard let session = conversationEngine.currentSession else {
+                return
+            }
             let fullPrompt = PromptBuilder.build(
-                code: selectedCode,
+                session: session,
                 userPrompt: userPrompt
             )
+            
+            if !userPrompt.isEmpty {
+                conversationEngine.appendUserMessage(userPrompt)
+            }
+            
             response = try await client.generate(prompt: fullPrompt)
+            
+            conversationEngine.appendAssistantMessage(response)
 
         } catch {
-
             response = """
             ## Error
 
@@ -57,6 +78,7 @@ final class ConversationViewModel: ObservableObject {
             """
         }
     }
+
     deinit {
         watcher.stop()
     }

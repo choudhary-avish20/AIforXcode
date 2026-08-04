@@ -78,8 +78,7 @@ final class SourceEditorCommand: NSObject, XCSourceEditorCommand {
             withObjectsFrom: replacementLines
         )
     }
-}
-    
+
     func selectedText(
         from buffer: XCSourceTextBuffer,
         range: XCSourceTextRange
@@ -133,5 +132,6 @@ final class SourceEditorCommand: NSObject, XCSourceEditorCommand {
         }
         return result
     }
+}
 
 

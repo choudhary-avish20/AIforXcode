@@ -18,7 +18,7 @@ struct HeaderView: View {
                         .fill(.green)
                         .frame(width: 8, height: 8)
 
-                    Text("Qwen:1.5B")
+                    Text(AIConfiguration.model.rawValue)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }

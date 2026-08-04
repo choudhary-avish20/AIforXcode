@@ -1,7 +1,4 @@
 import Foundation
-
-import Foundation
-
 struct SessionSummary: Codable {
 
     var overview: String
@@ -19,9 +16,7 @@ struct SessionSummary: Codable {
 
 struct ConversationSession: Codable, Identifiable {
 
-    let id: UUID
-
-    let codeHash: String
+    let id: ConversationID
 
     var language: String
 
@@ -36,14 +31,12 @@ struct ConversationSession: Codable, Identifiable {
     var updatedAt: Date
 
     init(
-         codeHash: String,
+         id: ConversationID,
          language: String,
          selectedCode: String
      )  {
 
-        self.id = UUID()
-
-        self.codeHash = codeHash
+        self.id = id
 
         self.language = language
 

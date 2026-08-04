@@ -2,7 +2,7 @@ import Foundation
 
 enum SharedContainer {
     
-    static let appGroupID = "group.com.avishC.AIForXcode"
+    static let appGroupID = "group.com.AvishC.AIForXcode"
     
     static var containerURL: URL {
         

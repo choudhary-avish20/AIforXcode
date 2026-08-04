@@ -1,8 +1,41 @@
 import Foundation
 enum PromptBuilder {
 
+    private static func buildConversationContext(
+        from session: ConversationSession
+    ) -> String {
+
+        let recent = session.messages.suffix(4)
+
+        return recent.map { message in
+
+            """
+            \(message.role == .user ? "User" : "Assistant"):
+            \(message.content)
+            """
+
+        }
+        .joined(separator: "\n\n")
+    }
+    
+    private static func buildSummary(
+        from session: ConversationSession
+    ) -> String {
+
+        """
+        Overview:
+        \(session.summary.overview)
+
+        Established Facts:
+        \(session.summary.establishedFacts.joined(separator: "\n- "))
+
+        Active Topic:
+        \(session.summary.activeTopic)
+        """
+    }
+    
     static func build(
-        code: String,
+        session: ConversationSession,
         userPrompt: String
     ) -> String {
 
@@ -10,65 +43,62 @@ enum PromptBuilder {
             .trimmingCharacters(in: .whitespacesAndNewlines)
 
         if question.isEmpty {
-            return buildAnalysisPrompt(code: code)
+            return buildAnalysisPrompt(code: session)
         } else {
             return buildFollowUpPrompt(
-                code: code,
+                code: session,
                 question: question
             )
         }
     }
 
-    // MARK: - Initial Analysis
+//     MARK: - Initial Analysis
 
     private static func buildAnalysisPrompt(
-        code: String
+        code: ConversationSession
     ) -> String {
+        
+        let summary = buildSummary(from: code)
+        let context = buildConversationContext(from: code)
+        
+        return """
+        You are an expert Swift programming assistant.
 
-        """
-        You are AI Companion, an expert Swift development assistant integrated into Xcode.
+        Analyze the selected code and provide a clear explanation of its functionality, structure, key concepts, and complexity.
 
-        Analyze the selected Swift code.
+        ----------------------------
+        Selected Code
+        ----------------------------
 
-        Respond using GitHub-flavored Markdown.
+        \(code.selectedCode)
 
-        Structure your response using exactly these sections:
+        ----------------------------
+        Conversation Summary
+        ----------------------------
 
-        ## Overview
-        Briefly summarize what the code does.
+        \(summary)
 
-        ## Explanation
-        Explain how it works.
+        ----------------------------
+        Recent Conversation
+        ----------------------------
 
-        ## Complexity
-        Mention time and space complexity only if they are relevant.
-
-        ## Key Concepts
-        Explain any important Swift language features being used.
-
-        ## Suggestions
-        Suggest improvements only if they would genuinely improve the code.
-        If there are no meaningful improvements, explicitly say so.
-
-        Selected Code:
-
-        ```swift
-        \(code)
-        ```
+        \(context.isEmpty ? "(No previous conversation)" : context)
         """
     }
 
     // MARK: - Follow-up Question
 
     private static func buildFollowUpPrompt(
-        code: String,
+        code: ConversationSession,
         question: String
     ) -> String {
 
-        """
+        let context = buildConversationContext(from: code)
+
+        return """
         You are AI Companion, an expert Swift development assistant integrated into Xcode.
 
-        The developer has already received a complete explanation of this code.
+        The developer has already received an explanation of this code.
 
         They are now asking a FOLLOW-UP QUESTION.
 
@@ -76,27 +106,16 @@ enum PromptBuilder {
 
         Do NOT repeat the full explanation.
 
-        Do NOT include sections such as:
-
-        - Overview
-        - Explanation
-        - Complexity
-        - Key Concepts
-        - Suggestions
-
-        unless they are directly required to answer the question.
-
-        Assume the developer already understands the surrounding code.
-
         Keep your answer concise, practical, and focused.
-
-        If useful, quote only the relevant lines of code.
 
         Selected Code:
 
         ```swift
-        \(code)
+        \(code.selectedCode)
         ```
+
+        Recent Conversation:
+        \(context.isEmpty ? "(No previous context)" : context)
 
         User Question:
 

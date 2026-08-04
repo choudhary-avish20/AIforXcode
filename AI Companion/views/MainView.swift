@@ -9,31 +9,36 @@ struct MainView: View {
             HeaderView()
             
             CodeCard(
-                code: viewModel.selectedCode,
-                language: "Swift"
+                code: viewModel.selectedCode.isEmpty ? "// Select code in Xcode to analyze" : viewModel.selectedCode,
+                language: viewModel.selectedLanguage
             )
             .frame(maxWidth: .infinity)
             .fixedSize(horizontal: false, vertical: true)
             
             Divider()
             
-            ResponseView(response: viewModel.response)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ZStack {
+                ResponseView(response: viewModel.response)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                
+                if viewModel.isLoading {
+                    ProgressView("Analyzing...")
+                        .padding()
+                        .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .windowBackgroundColor).opacity(0.9)))
+                }
+            }
             
             Divider()
             
             InputBar(
                 prompt: $viewModel.prompt
-                
             ) {
                 Task {
-
                     await viewModel.generateResponse()
-
                 }
             }
         }
-            .frame(width: 580, height: 620)
+        .frame(width: 580, height: 620)
     }
 }
 

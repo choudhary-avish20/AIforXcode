@@ -35,50 +35,49 @@ final class SelectionWatcher {
 
             try? SelectionPublisher.publish(emptySelection)
         }
-        fileDescriptor = open(
+        let fd = open(
             SharedContainer.selectionFileURL.path,
             O_EVTONLY
         )
 
-        guard fileDescriptor != -1 else {
+        guard fd != -1 else {
             print("SelectionWatcher: file not found.")
             return
         }
-        source = DispatchSource.makeFileSystemObjectSource(
-            fileDescriptor: fileDescriptor,
-            eventMask: .write,
+        fileDescriptor = fd
+
+        let src = DispatchSource.makeFileSystemObjectSource(
+            fileDescriptor: fd,
+            eventMask: [.write, .extend, .delete],
             queue: .global()
         )
-        source?.setEventHandler { [weak self] in
 
+        src.setEventHandler { [weak self] in
             guard let self else { return }
-
             do {
-
                 let selection = try self.loadSelection()
-
                 Task { @MainActor in
                     self.onSelectionChanged?(selection)
                 }
-
             } catch {
-
-                print("SelectionWatcher:", error)
+                print("SelectionWatcher read error:", error)
             }
-
         }
 
-        source?.resume()
+        src.setCancelHandler {
+            close(fd)
+        }
 
+        self.source = src
+        src.resume()
     }
 
     func stop() {
-
-        source?.cancel()
-        source = nil
-
-        if fileDescriptor != -1 {
-
+        if let s = source {
+            s.cancel()
+            source = nil
+            fileDescriptor = -1
+        } else if fileDescriptor != -1 {
             close(fileDescriptor)
             fileDescriptor = -1
         }
