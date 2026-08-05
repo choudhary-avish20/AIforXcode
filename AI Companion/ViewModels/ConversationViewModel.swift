@@ -63,13 +63,18 @@ final class ConversationViewModel: ObservableObject {
             )
             
             if !userPrompt.isEmpty {
-                conversationEngine.appendUserMessage(userPrompt)
+                try conversationEngine.append(
+                    role: .user,
+                    content: prompt
+                )
             }
             
             response = try await client.generate(prompt: fullPrompt)
             
-            conversationEngine.appendAssistantMessage(response)
-
+            try conversationEngine.append(
+                role: .assistant,
+                content: response
+            )
         } catch {
             response = """
             ## Error

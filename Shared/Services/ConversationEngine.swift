@@ -12,6 +12,19 @@ struct ConversationID: Hashable, Codable, CustomStringConvertible {
 @MainActor
 final class ConversationEngine: ObservableObject {
     
+    init() {
+        let loaded = store.loadAll()
+        for session in loaded {
+            sessions[session.id] = session
+        }
+    }
+    
+    var hasActiveSession: Bool {
+        currentSession != nil
+    }
+    
+    private let store = SessionStore()
+    
     private func makeConversationID(
         for selection: CodeSelection
     ) -> ConversationID {
@@ -35,40 +48,65 @@ final class ConversationEngine: ObservableObject {
     
     @Published
     private(set) var currentSession: ConversationSession?
+    private(set) var currentID: ConversationID?
+    
     
     private var sessions:
     [ConversationID: ConversationSession] = [:]
     
+    
+    
     func handleSelection(
         _ selection: CodeSelection
-    ) {
+    ) throws {
+
         let id = makeConversationID(for: selection)
 
-        if let existing = sessions[id] {
+        currentID = id
 
-            currentSession = existing
+        if let cached = sessions[id] {
+
+            currentSession = cached
+            return
+
+        }
+
+        if store.exists(id: id) {
+
+            let session = try store.load(id: id)
+
+            sessions[id] = session
+            currentSession = session
+
             return
 
         }
 
         let session = ConversationSession(
-                id: id,
-                language: selection.language,
-                selectedCode: selection.selectedCode
+            id: id,
+            language: selection.language,
+            selectedCode: selection.selectedCode
         )
 
         sessions[id] = session
         currentSession = session
+
+        try store.save(session)
     }
     
-    func appendUserMessage(_ text: String) {
+    func append(
+        role: ChatMessage.Role,
+        content: String
+    ) throws {
 
-        guard var session = currentSession else { return }
+        guard var session = currentSession else {
+            return
+        }
 
         session.messages.append(
             ChatMessage(
-                role: .user,
-                content: text
+                role: role,
+                content: content
             )
         )
 
@@ -76,28 +114,12 @@ final class ConversationEngine: ObservableObject {
 
         sessions[session.id] = session
         currentSession = session
-    }
 
-    
-    func appendAssistantMessage(_ text: String) {
-
-        guard var session = currentSession else { return }
-
-        session.messages.append(
-            ChatMessage(
-                role: .assistant,
-                content: text
-            )
-        )
-
-        session.updatedAt = Date()
-
-        sessions[session.id] = session
-        currentSession = session
+        try store.save(session)
     }
     
     func recentMessages(
-        limit: Int = 4
+        limit: Int = 6
     ) -> [ChatMessage] {
         guard let session = currentSession else {
             return []
@@ -105,19 +127,40 @@ final class ConversationEngine: ObservableObject {
         return Array(session.messages.suffix(limit))
     }
     
-    func updateSummary(){}
+    func updateSummary(
+        _ summary: SessionSummary
+    ) throws {
+
+        guard var session = currentSession else {
+            return
+        }
+
+        session.summary = summary
+        session.updatedAt = Date()
+
+        sessions[session.id] = session
+        currentSession = session
+
+        try store.save(session)
+    }
     
-    func clearConversation() {
+    func currentSummary() -> SessionSummary? {
+        currentSession?.summary
+    }
+    
+    func clearConversation() throws {
 
         guard var session = currentSession else {
             return
         }
 
         session.messages.removeAll()
+        session.summary = SessionSummary()
+        session.updatedAt = Date()
 
         sessions[session.id] = session
-
         currentSession = session
+
+        try store.save(session)
     }
-    
 }
