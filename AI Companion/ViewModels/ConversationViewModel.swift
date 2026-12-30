@@ -3,88 +3,105 @@ import Foundation
 
 @MainActor
 final class ConversationViewModel: ObservableObject {
-    
-    @Published var selectedCode = ""
-    @Published var selectedLanguage = "Swift"
-    @Published var response = ""
+    @Published private(set) var selectedCode = ""
+    @Published private(set) var selectedLanguage = "Swift"
+    @Published private(set) var entries: [String] = []
     @Published var prompt = ""
-    @Published var isLoading = false
-    
-    private let watcher = SelectionWatcher()
-    private let conversationEngine = ConversationEngine()
-    private let client = OllamaClient()
+    @Published private(set) var isLoading = false
 
-    init() {
-        watcher.onSelectionChanged = { [weak self] selection in
-            guard let self else { return }
-            self.handleSelection(selection)
-        }
-        
-        watcher.start()
-        
-        if let initialSelection = watcher.loadCurrentSelection() {
-            handleSelection(initialSelection)
-        }
-    }
-    
-    private func handleSelection(_ selection: CodeSelection) {
-        conversationEngine.handleSelection(selection)
-        selectedCode = conversationEngine.currentSession?.selectedCode ?? ""
-        selectedLanguage = selection.language.capitalized
-        
-        if !selectedCode.isEmpty && response.isEmpty {
-            Task {
-                await generateResponse(userPromptOverride: "")
-            }
+    private let watcher: SelectionWatcher?
+    private let engine: ConversationEngine
+    private let generate: (String) async throws -> String
+    private var pending: Set<ConversationID> = []
+
+    convenience init() {
+        self.init(engine: ConversationEngine(), watcher: SelectionWatcher()) {
+            try await OllamaClient().generate(prompt: $0)
         }
     }
 
-    func generateResponse(userPromptOverride: String? = nil) async {
-        let userPrompt = userPromptOverride ?? prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        guard !selectedCode.isEmpty else {
-            return
+    init(engine: ConversationEngine, watcher: SelectionWatcher?,
+         generate: @escaping (String) async throws -> String) {
+        self.engine = engine
+        self.generate = generate
+        self.watcher = watcher
+        watcher?.onSelectionChanged = { [weak self] selection in
+            self?.handleSelection(selection)
         }
-
-        if userPromptOverride == nil {
-            prompt = ""
+        watcher?.start()
+        if let selection = watcher?.loadCurrentSelection() {
+            handleSelection(selection)
         }
+    }
 
-        isLoading = true
-        defer { isLoading = false }
-
+    @discardableResult
+    func handleSelection(_ selection: CodeSelection) -> Task<Void, Never>? {
+        guard !selection.selectedCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        let previous = engine.currentID
         do {
-            guard let session = conversationEngine.currentSession else {
-                return
-            }
-            let fullPrompt = PromptBuilder.build(
-                session: session,
-                userPrompt: userPrompt
-            )
-            
-            if !userPrompt.isEmpty {
-                try conversationEngine.append(
-                    role: .user,
-                    content: prompt
-                )
-            }
-            
-            response = try await client.generate(prompt: fullPrompt)
-            
-            try conversationEngine.append(
-                role: .assistant,
-                content: response
-            )
+            try engine.handleSelection(selection)
         } catch {
-            response = """
-            ## Error
+            render(error: error)
+            return nil
+        }
+        guard let session = engine.currentSession else { return nil }
+        if previous != session.id { prompt = "" }
+        selectedCode = session.selectedCode
+        selectedLanguage = session.language.capitalized
+        render()
+        return session.messages.isEmpty ? run(.explain) : nil
+    }
 
-            \(error.localizedDescription)
-            """
+    @discardableResult
+    func send() -> Task<Void, Never>? {
+        let question = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let session = engine.currentSession, !question.isEmpty else { return nil }
+        return request(session, question: question)
+    }
+
+    @discardableResult
+    func run(_ action: ReadingAction) -> Task<Void, Never>? {
+        guard let session = engine.currentSession else { return nil }
+        return request(session, action: action)
+    }
+
+    private func request(_ session: ConversationSession, action: ReadingAction? = nil, question: String = "") -> Task<Void, Never>? {
+        let id = session.id
+        guard pending.insert(id).inserted else { return nil }
+        let instruction = action?.instruction ?? "Answer this follow-up concisely: \(question)"
+        let input = PromptBuilder.build(session: session, instruction: instruction)
+        do {
+            if !question.isEmpty {
+                try engine.append(to: id, role: .user, content: question)
+                prompt = ""
+            }
+        } catch {
+            pending.remove(id)
+            render(error: error)
+            return nil
+        }
+        render()
+        return Task {
+            var failure: Error?
+            do {
+                let answer = try await generate(input)
+                let entry = action.map { "**\($0.rawValue)**\n\n\(answer)" } ?? answer
+                try engine.append(to: id, role: .assistant, content: entry)
+            } catch {
+                failure = error
+            }
+            pending.remove(id)
+            if engine.currentID == id { render(error: failure) }
         }
     }
 
-    deinit {
-        watcher.stop()
+    private func render(error: Error? = nil) {
+        isLoading = engine.currentID.map { pending.contains($0) } ?? false
+        var entries = engine.currentSession?.messages.map {
+            $0.role == .user ? "**You:** \($0.content)" : $0.content
+        } ?? []
+        if let error { entries.append("**Error:** \(error.localizedDescription)") }
+        self.entries = entries
     }
+
 }

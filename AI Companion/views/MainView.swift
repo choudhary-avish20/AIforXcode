@@ -17,8 +17,18 @@ struct MainView: View {
             
             Divider()
             
+            HStack {
+                ForEach(ReadingAction.allCases, id: \.self) { action in
+                    Button(action.rawValue) {
+                        viewModel.run(action)
+                    }
+                }
+            }
+            .disabled(viewModel.isLoading || viewModel.selectedCode.isEmpty)
+            .padding(.top, 12)
+
             ZStack {
-                ResponseView(response: viewModel.response)
+                ResponseView(entries: viewModel.entries)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 
                 if viewModel.isLoading {
@@ -33,10 +43,9 @@ struct MainView: View {
             InputBar(
                 prompt: $viewModel.prompt
             ) {
-                Task {
-                    await viewModel.generateResponse()
-                }
+                viewModel.send()
             }
+            .disabled(viewModel.isLoading || viewModel.selectedCode.isEmpty)
         }
         .frame(width: 580, height: 620)
     }

@@ -12,7 +12,10 @@ struct ConversationID: Hashable, Codable, CustomStringConvertible {
 @MainActor
 final class ConversationEngine: ObservableObject {
     
-    init() {
+    convenience init() { self.init(store: SessionStore()) }
+
+    init(store: SessionStore) {
+        self.store = store
         let loaded = store.loadAll()
         for session in loaded {
             sessions[session.id] = session
@@ -23,17 +26,14 @@ final class ConversationEngine: ObservableObject {
         currentSession != nil
     }
     
-    private let store = SessionStore()
+    private let store: SessionStore
     
     private func makeConversationID(
         for selection: CodeSelection
     ) -> ConversationID {
 
-        let input = """
-        \(selection.language)
-        \(selection.fileName)
-        \(selection.selectedCode)
-        """
+        // Preserve IDs from the original extension while ignoring file and project metadata.
+        let input = "swift\nCurrent.swift\n\(selection.selectedCode)"
 
         let digest = SHA256.hash(
             data: Data(input.utf8)
@@ -48,76 +48,38 @@ final class ConversationEngine: ObservableObject {
     
     @Published
     private(set) var currentSession: ConversationSession?
-    private(set) var currentID: ConversationID?
-    
-    
-    private var sessions:
-    [ConversationID: ConversationSession] = [:]
-    
-    
-    
-    func handleSelection(
-        _ selection: CodeSelection
-    ) throws {
+    var currentID: ConversationID? { currentSession?.id }
+    private var sessions: [ConversationID: ConversationSession] = [:]
 
+    func handleSelection(_ selection: CodeSelection) throws {
         let id = makeConversationID(for: selection)
-
-        currentID = id
-
         if let cached = sessions[id] {
-
             currentSession = cached
             return
-
         }
 
+        let session: ConversationSession
         if store.exists(id: id) {
-
-            let session = try store.load(id: id)
-
-            sessions[id] = session
-            currentSession = session
-
-            return
-
+            session = try store.load(id: id)
+        } else {
+            session = ConversationSession(id: id, language: selection.language, selectedCode: selection.selectedCode)
+            try store.save(session)
         }
-
-        let session = ConversationSession(
-            id: id,
-            language: selection.language,
-            selectedCode: selection.selectedCode
-        )
-
         sessions[id] = session
         currentSession = session
-
-        try store.save(session)
     }
-    
-    func append(
-        role: ChatMessage.Role,
-        content: String
-    ) throws {
 
-        guard var session = currentSession else {
-            return
-        }
-
-        session.messages.append(
-            ChatMessage(
-                role: role,
-                content: content
-            )
-        )
-
+    func append(to id: ConversationID, role: ChatMessage.Role, content: String) throws {
+        guard var session = sessions[id] else { throw CocoaError(.fileNoSuchFile) }
+        session.messages.append(ChatMessage(role: role, content: content))
         session.updatedAt = Date()
-
-        sessions[session.id] = session
-        currentSession = session
-
         try store.save(session)
+        sessions[id] = session
+        if currentID == id {
+            currentSession = session
+        }
     }
-    
+
     func recentMessages(
         limit: Int = 6
     ) -> [ChatMessage] {

@@ -1,52 +1,36 @@
 import SwiftUI
 
 struct ResponseView: View {
-    let response: String
+    let entries: [String]
+
     var body: some View {
-
         VStack(alignment: .leading, spacing: 12) {
-
-            Text("Explanation")
+            Text("Conversation")
                 .font(.headline)
 
-            ScrollView {
-
-                Text(.init(response))
-                .frame(
-                    maxWidth: .infinity,
-                    alignment: .topLeading
-                )
-                .lineSpacing(6)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        ForEach(entries.indices, id: \.self) { index in
+                            Text(.init(entries[index]))
+                                .lineSpacing(6)
+                                .textSelection(.enabled)
+                                .id(index)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .onChange(of: entries, initial: true) {
+                    if let latest = entries.indices.last {
+                        proxy.scrollTo(latest, anchor: .top)
+                    }
+                }
             }
-            .frame(maxWidth: .infinity,
-                   minHeight: 80, maxHeight: 200
-            )
-
         }
         .padding()
-
     }
 }
 
 #Preview {
-    ResponseView(
-        response: """
-                    ## Overview
-
-                    This function prints the string "Hello" to the console.
-
-                    ## Complexity
-
-                    **Time Complexity:** O(1)
-
-                    ## Key Concepts
-
-                    • print()
-
-                    • String literals
-
-                    • Console output
-                    """
-               
-    )
+    ResponseView(entries: ["**Explain**\n\nThis function prints a greeting."])
 }

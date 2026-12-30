@@ -1,6 +1,7 @@
 import Foundation
 
 final class SelectionWatcher {
+    deinit { source?.cancel() }
     
 
     var onSelectionChanged: ((CodeSelection) -> Void)?

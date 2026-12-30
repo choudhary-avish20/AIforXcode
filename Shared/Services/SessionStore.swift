@@ -2,17 +2,12 @@ import Foundation
 
 final class SessionStore {
     
-    private var sessionsDirectory: URL {
-        let directory = SharedContainer
-            .containerURL
-            .appendingPathComponent("Sessions")
-        try? FileManager.default.createDirectory(
-            at: directory,
-            withIntermediateDirectories: true
-        )
-        return directory
+    private let sessionsDirectory: URL
+
+    init(directory: URL = SharedContainer.containerURL.appendingPathComponent("Sessions")) {
+        sessionsDirectory = directory
     }
-    
+
     private func fileURL(
         for id: ConversationID
     ) -> URL {
@@ -25,6 +20,7 @@ final class SessionStore {
         _ session: ConversationSession
     ) throws {
 
+        try FileManager.default.createDirectory(at: sessionsDirectory, withIntermediateDirectories: true)
         let encoder = JSONEncoder()
 
         encoder.outputFormatting = [.prettyPrinted]

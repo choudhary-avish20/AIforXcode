@@ -1,3 +1,3 @@
 enum AIModel: String, Codable {
-    case qwenCoder = "qwen2.5:1.5b"
+    case qwen3 = "qwen3:1.7b"
 }
