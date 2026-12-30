@@ -1,5 +1,5 @@
 struct OllamaGenerateRequest: Encodable {
-    let model: AIModel
+    let model: String
     let prompt: String
     let stream: Bool
 }

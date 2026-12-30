@@ -6,7 +6,7 @@ struct MainView: View {
     private var viewModel = ConversationViewModel()
     var body: some View {
         VStack(spacing: 0) {
-            HeaderView()
+            HeaderView(model: viewModel)
             
             CodeCard(
                 code: viewModel.selectedCode.isEmpty ? "// Select code in Xcode to analyze" : viewModel.selectedCode,
@@ -24,7 +24,7 @@ struct MainView: View {
                     }
                 }
             }
-            .disabled(viewModel.isLoading || viewModel.selectedCode.isEmpty)
+            .disabled(!viewModel.canSend)
             .padding(.top, 12)
 
             ZStack {
@@ -45,7 +45,7 @@ struct MainView: View {
             ) {
                 viewModel.send()
             }
-            .disabled(viewModel.isLoading || viewModel.selectedCode.isEmpty)
+            .disabled(!viewModel.canSend)
         }
         .frame(width: 580, height: 620)
     }

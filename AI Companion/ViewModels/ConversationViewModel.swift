@@ -11,18 +11,58 @@ final class ConversationViewModel: ObservableObject {
 
     private let watcher: SelectionWatcher?
     private let engine: ConversationEngine
-    private let generate: (String) async throws -> String
+    private let generate: (String, String) async throws -> String
+    @Published private(set) var models: [String] = []
+    @Published private(set) var selectedModel = ""
+    @Published private(set) var status = "Checking Ollama…"
+    private var refreshing = false
+    var canSend: Bool { !selectedModel.isEmpty && !isLoading && !selectedCode.isEmpty }
+
+    func chooseModel(_ name: String) {
+        guard models.contains(name) else { return }
+        selectedModel = name
+        UserDefaults.standard.set(name, forKey: "ollamaModel")
+        explainIfNeeded()
+    }
+
+    private func explainIfNeeded() {
+        if engine.currentSession?.messages.isEmpty == true && canSend {
+            run(.explain)
+        }
+    }
+
+    func refreshModels() async {
+        guard !refreshing else { return }
+        refreshing = true
+        defer { refreshing = false }
+        do {
+            let names = try await OllamaClient().installedModels()
+            let preferred = UserDefaults.standard.string(forKey: "ollamaModel") ?? AIConfiguration.defaultModel
+            let previous = selectedModel
+            models = names
+            selectedModel = names.contains(preferred) ? preferred : ""
+            status = names.isEmpty ? "No local models. Run ollama pull qwen3:1.7b" : "Connected"
+            if previous.isEmpty { explainIfNeeded() }
+        } catch {
+            guard !Task.isCancelled else { return }
+            models = []
+            selectedModel = ""
+            status = "Ollama offline. Start Ollama and refresh."
+        }
+    }
     private var pending: Set<ConversationID> = []
 
     convenience init() {
-        self.init(engine: ConversationEngine(), watcher: SelectionWatcher()) {
-            try await OllamaClient().generate(prompt: $0)
+        self.init(engine: ConversationEngine(), watcher: SelectionWatcher(), initialModel: "") {
+            try await OllamaClient().generate(prompt: $0, model: $1)
         }
     }
 
     init(engine: ConversationEngine, watcher: SelectionWatcher?,
-         generate: @escaping (String) async throws -> String) {
+         initialModel: String = AIConfiguration.defaultModel,
+         generate: @escaping (String, String) async throws -> String) {
         self.engine = engine
+        self.selectedModel = initialModel
         self.generate = generate
         self.watcher = watcher
         watcher?.onSelectionChanged = { [weak self] selection in
@@ -67,7 +107,8 @@ final class ConversationViewModel: ObservableObject {
 
     private func request(_ session: ConversationSession, action: ReadingAction? = nil, question: String = "") -> Task<Void, Never>? {
         let id = session.id
-        guard pending.insert(id).inserted else { return nil }
+        let model = selectedModel
+        guard !model.isEmpty, pending.insert(id).inserted else { return nil }
         let instruction = action?.instruction ?? "Answer this follow-up concisely: \(question)"
         let input = PromptBuilder.build(session: session, instruction: instruction)
         do {
@@ -84,7 +125,7 @@ final class ConversationViewModel: ObservableObject {
         return Task {
             var failure: Error?
             do {
-                let answer = try await generate(input)
+                let answer = try await generate(input, model)
                 let entry = action.map { "**\($0.rawValue)**\n\n\(answer)" } ?? answer
                 try engine.append(to: id, role: .assistant, content: entry)
             } catch {

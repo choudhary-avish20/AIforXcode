@@ -3,7 +3,17 @@ final class OllamaClient {
     
     private let decoder = JSONDecoder()
 
-    func generate(prompt: String) async throws -> String {
+    func installedModels() async throws -> [String] {
+        let url = URL(string: "\(AIConfiguration.host)/api/tags")!
+        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 4)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+        return try decoder.decode(ModelList.self, from: data).localNames
+    }
+
+    func generate(prompt: String, model: String) async throws -> String {
         
         let url = URL(
             string: "\(AIConfiguration.host)/api/generate"
@@ -15,7 +25,7 @@ final class OllamaClient {
             forHTTPHeaderField: "Content-Type"
         )
         let body = OllamaGenerateRequest(
-            model: AIConfiguration.model,
+            model: model,
             prompt: prompt,
             stream: false
         )
