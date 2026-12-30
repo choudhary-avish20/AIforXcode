@@ -14,7 +14,9 @@ struct Recovery {
         let store = SessionStore(directory: root.appendingPathComponent("Sessions"))
         let engine = ConversationEngine(store: store)
         let watcher = SelectionWatcher(url: file)
-        let model = ConversationViewModel(engine: engine, watcher: watcher) { _, _, _ in "answer" }
+        let model = ConversationViewModel(engine: engine, watcher: watcher) { input, _, _ in
+            input.contains(b.selectedCode) ? MarkdownChecks.reply : "answer"
+        }
         switch phase {
         case "clear":
             await model.handleSelection(a)?.value
@@ -33,7 +35,8 @@ struct Recovery {
             let original = model.activeID!
             model.prompt = "draft"
             model.resume(model.history.first { $0.selectedCode == b.selectedCode }!.id)
-            precondition(model.entries == ["**Explain**\n\nanswer"] && model.prompt.isEmpty)
+            precondition(model.entries.count == 1 && model.prompt.isEmpty)
+            MarkdownChecks.verify(model.entries[0])
             model.resume(original)
             precondition(model.prompt == "draft" && !model.isLoading)
             model.deleteAllHistory()
@@ -53,6 +56,7 @@ struct Recovery {
         if CommandLine.arguments.count == 3 {
             return try await relaunch(CommandLine.arguments[1], root: URL(fileURLWithPath: CommandLine.arguments[2]))
         }
+        MarkdownChecks.streaming()
         let tags = #"{"models":[{"name":"qwen3:1.7b","capabilities":["completion"]},{"name":"embeddinggemma","capabilities":["embedding"]},{"name":"remote","remote_host":"example"},{"name":"other:cloud"}]}"#
         let list = try JSONDecoder().decode(ModelList.self, from: Data(tags.utf8))
         precondition(list.localNames == ["qwen3:1.7b"])
@@ -113,9 +117,9 @@ struct Recovery {
         precondition(saved.messages.suffix(4).map(\.content) == [ReadingAction.walkthrough.suggestion, "**Walkthrough**\n\nsteps", ReadingAction.review.suggestion, "**Review**\n\nfindings"])
         var failed = false
         let interrupted = ConversationViewModel(engine: engine, watcher: nil) { _, _, update in
-            if failed { return "recovered" }
+            if failed { return MarkdownChecks.reply }
             failed = true
-            update("unfinished")
+            update("```swift\n    let unfinished")
             throw URLError(.networkConnectionLost)
         }
         interrupted.handleSelection(b)
@@ -125,7 +129,7 @@ struct Recovery {
         precondition(after.messages.count == saved.messages.count + 1)
         precondition(interrupted.retryNotice != nil)
         await interrupted.retry()?.value
-        precondition(interrupted.retryNotice == nil && interrupted.entries.last == "**Review**\n\nrecovered")
+        precondition(interrupted.retryNotice == nil && interrupted.entries.last == "**Review**\n\n" + MarkdownChecks.reply)
 
         var original: String?
         delayed = nil
@@ -135,7 +139,7 @@ struct Recovery {
                 return "retried answer"
             }
             original = input
-            update("partial")
+            update("```swift\n    let partial")
             let late = await withCheckedContinuation { delayed = $0 }
             update(late)
             return late

@@ -21,7 +21,7 @@ struct CodeCard: View {
             }
             .buttonStyle(.plain)
             ScrollView([.horizontal, .vertical]) {
-                Text(verbatim: code)
+                Text(SwiftHighlight.render(code))
                     .font(.system(.body, design: .monospaced))
                     .fixedSize()
                     .textSelection(.enabled)

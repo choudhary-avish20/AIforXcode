@@ -16,7 +16,8 @@ struct ResponseView: View {
                         ForEach(entries.indices, id: \.self) { index in
                             let entry = entries[index]
                             let question = entry.hasPrefix("**You:** ")
-                            Text(.init(entry))
+                            MarkdownReply(markdown: entry)
+                                .equatable()
                                 .padding(question ? 10 : 0)
                                 .background(question ? Color.accentColor.opacity(0.12) : .clear,
                                             in: RoundedRectangle(cornerRadius: 10))
@@ -26,7 +27,7 @@ struct ResponseView: View {
                                 .id(index)
                         }
                         if !partial.isEmpty {
-                            Text(.init(partial))
+                            MarkdownReply(markdown: partial)
                                 .lineSpacing(6)
                             Color.clear.frame(height: 1).id("streamEnd")
                         }
