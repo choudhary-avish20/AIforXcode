@@ -109,6 +109,44 @@ struct Recovery {
         let final = try store.load(id: engine.currentID!)
         precondition(final.messages.count == saved.messages.count + 3)
         precondition(final.messages.suffix(2).map(\.content) == ["only once", "retried answer"])
-        print("Recovery, reading actions, streaming, cancellation and retry passed")
+        let selectionURL = directory.appendingPathComponent("selection.tmp")
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(b).write(to: selectionURL)
+        let watcher = SelectionWatcher(url: selectionURL)
+        delayed = nil
+        let history = ConversationViewModel(engine: engine, watcher: watcher) { _, _, update in
+            update("in flight")
+            return await withCheckedContinuation { delayed = $0 }
+        }
+        let bID = engine.currentID!
+        history.clearConversation(for: b.selectedCode)
+        let cleared = try store.load(id: bID)
+        precondition(cleared.messages.isEmpty && history.entries.isEmpty && history.selectedCode == b.selectedCode)
+        history.handleSelection(a)
+        precondition(history.entries.contains("first answer"))
+        let late = history.run(.review)!
+        while delayed == nil { await Task.yield() }
+        history.prompt = "unsent"
+        history.deleteAllHistory()
+        delayed!.resume(returning: "must not be saved")
+        await late.value
+        precondition(history.deletionError == nil && history.selectedCode.isEmpty && history.prompt.isEmpty)
+        precondition(history.entries.isEmpty && !history.isLoading && history.partial.isEmpty)
+        precondition(!store.exists(id: bID) && store.loadAll().isEmpty)
+        precondition(SelectionWatcher(url: selectionURL).loadCurrentSelection() == nil)
+        let retained = try Data(contentsOf: selectionURL)
+        precondition(retained.isEmpty)
+        let fresh = ConversationEngine(store: SessionStore(directory: directory))
+        try fresh.handleSelection(a)
+        precondition(fresh.currentSession?.messages.isEmpty == true)
+
+        var received = false
+        watcher.onSelectionChanged = { received = $0.selectedCode == b.selectedCode }
+        try encoder.encode(b).write(to: selectionURL)
+        for _ in 0..<100 where !received { try await Task.sleep(for: .milliseconds(20)) }
+        precondition(received, "Selection handoff must still work after deletion")
+        watcher.stop()
+        print("Recovery, actions, streaming, cancellation, retry and history deletion passed")
     }
 }

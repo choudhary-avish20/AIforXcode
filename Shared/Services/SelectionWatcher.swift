@@ -1,6 +1,17 @@
 import Foundation
 
 final class SelectionWatcher {
+    private let url: URL
+
+    init(url: URL = SharedContainer.selectionFileURL) {
+        self.url = url
+    }
+
+    func clearSelection() throws {
+        // Keep the watched file in place for subsequent extension writes.
+        try Data().write(to: url)
+    }
+
     deinit { source?.cancel() }
     
 
@@ -22,22 +33,11 @@ final class SelectionWatcher {
     func start() {
         stop()
         
-        let url = SharedContainer.selectionFileURL
-
         if !FileManager.default.fileExists(atPath: url.path) {
-
-            let emptySelection = CodeSelection(
-                language: "swift",
-                fileName: "",
-                selectedCode: "",
-                timestamp: Date(),
-                projectName: nil
-            )
-
-            try? SelectionPublisher.publish(emptySelection)
+            FileManager.default.createFile(atPath: url.path, contents: nil)
         }
         let fd = open(
-            SharedContainer.selectionFileURL.path,
+            url.path,
             O_EVTONLY
         )
 
@@ -50,19 +50,13 @@ final class SelectionWatcher {
         let src = DispatchSource.makeFileSystemObjectSource(
             fileDescriptor: fd,
             eventMask: [.write, .extend, .delete],
-            queue: .global()
+            queue: .main
         )
 
         src.setEventHandler { [weak self] in
-            guard let self else { return }
-            do {
-                let selection = try self.loadSelection()
-                Task { @MainActor in
-                    self.onSelectionChanged?(selection)
-                }
-            } catch {
-                print("SelectionWatcher read error:", error)
-            }
+            // Read on the main queue so queued events cannot restore a cleared selection.
+            guard let self, let selection = self.loadCurrentSelection() else { return }
+            self.onSelectionChanged?(selection)
         }
 
         src.setCancelHandler {
@@ -85,7 +79,7 @@ final class SelectionWatcher {
     }
     private func loadSelection() throws -> CodeSelection {
         let data = try Data(
-            contentsOf: SharedContainer.selectionFileURL
+            contentsOf: url
         )
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601

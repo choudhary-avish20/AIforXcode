@@ -120,9 +120,16 @@ final class ConversationEngine: ObservableObject {
         session.summary = SessionSummary()
         session.updatedAt = Date()
 
+        try store.save(session)
         sessions[session.id] = session
         currentSession = session
+    }
 
-        try store.save(session)
+    func deleteAll() throws {
+        defer {
+            sessions.removeAll()
+            currentSession = nil
+        }
+        try store.deleteAll()
     }
 }

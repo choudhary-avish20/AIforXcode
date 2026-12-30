@@ -2,8 +2,7 @@ import SwiftUI
 
 struct MainView: View {
     
-    @StateObject
-    private var viewModel = ConversationViewModel()
+    @ObservedObject var viewModel: ConversationViewModel
     var body: some View {
         VStack(spacing: 0) {
             HeaderView(model: viewModel)
@@ -72,5 +71,5 @@ struct MainView: View {
 }
 
 #Preview {
-    MainView()
+    MainView(viewModel: ConversationViewModel())
 }

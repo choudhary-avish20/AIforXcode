@@ -70,6 +70,15 @@ final class SessionStore {
         )
     }
     
+    func deleteAll() throws {
+        let manager = FileManager.default
+        guard manager.fileExists(atPath: sessionsDirectory.path) else { return }
+        let files = try manager.contentsOfDirectory(at: sessionsDirectory, includingPropertiesForKeys: nil)
+        for file in files where file.pathExtension == "json" {
+            try manager.removeItem(at: file)
+        }
+    }
+
     func loadAll() -> [ConversationSession] {
         let manager = FileManager.default
         guard let files = try? manager.contentsOfDirectory(

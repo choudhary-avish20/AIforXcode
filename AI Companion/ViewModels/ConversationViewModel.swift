@@ -64,6 +64,46 @@ final class ConversationViewModel: ObservableObject {
     private var notices: [ConversationID: String] = [:]
     @Published private(set) var retryNotice: String?
 
+    @Published var deletionError: String?
+
+    func clearConversation(for code: String) {
+        guard code == selectedCode, let id = engine.currentID else { return }
+        do {
+            try engine.clearConversation()
+            pending.removeValue(forKey: id)?.cancel()
+            partials[id] = nil
+            requests[id] = nil
+            notices[id] = nil
+            prompt = ""
+            render()
+        } catch {
+            deletionError = error.localizedDescription
+        }
+    }
+
+    func deleteAllHistory() {
+        do {
+            try watcher?.clearSelection()
+        } catch {
+            deletionError = error.localizedDescription
+            return
+        }
+        pending.values.forEach { $0.cancel() }
+        pending.removeAll()
+        requests.removeAll()
+        partials.removeAll()
+        notices.removeAll()
+        do {
+            try engine.deleteAll()
+        } catch {
+            deletionError = "Some files may remain. Try deleting again. \(error.localizedDescription)"
+        }
+        selectedCode = ""
+        selectedLanguage = "Swift"
+        prompt = ""
+        render()
+    }
+
     func stop() {
         guard let id = engine.currentID, let task = pending.removeValue(forKey: id) else { return }
         task.cancel()
@@ -86,10 +126,10 @@ final class ConversationViewModel: ObservableObject {
     }
 
     init(engine: ConversationEngine, watcher: SelectionWatcher?,
-         initialModel: String = AIConfiguration.defaultModel,
+         initialModel: String? = nil,
          generate: @escaping Generator) {
         self.engine = engine
-        self.selectedModel = initialModel
+        self.selectedModel = initialModel ?? AIConfiguration.defaultModel
         self.generate = generate
         self.watcher = watcher
         watcher?.onSelectionChanged = { [weak self] selection in
