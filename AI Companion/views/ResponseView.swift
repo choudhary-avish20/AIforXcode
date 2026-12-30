@@ -14,7 +14,13 @@ struct ResponseView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         ForEach(entries.indices, id: \.self) { index in
-                            Text(.init(entries[index]))
+                            let entry = entries[index]
+                            let question = entry.hasPrefix("**You:** ")
+                            Text(.init(entry))
+                                .padding(question ? 10 : 0)
+                                .background(question ? Color.accentColor.opacity(0.12) : .clear,
+                                            in: RoundedRectangle(cornerRadius: 10))
+                                .frame(maxWidth: .infinity, alignment: question ? .trailing : .leading)
                                 .lineSpacing(6)
                                 .textSelection(.enabled)
                                 .id(index)

@@ -51,6 +51,13 @@ final class ConversationEngine: ObservableObject {
     var currentID: ConversationID? { currentSession?.id }
     private var sessions: [ConversationID: ConversationSession] = [:]
 
+    var history: [ConversationSession] {
+        sessions.values.sorted {
+            if $0.updatedAt == $1.updatedAt { return $0.id.rawValue < $1.id.rawValue }
+            return $0.updatedAt > $1.updatedAt
+        }
+    }
+
     func handleSelection(_ selection: CodeSelection) throws {
         let id = makeConversationID(for: selection)
         if let cached = sessions[id] {
@@ -117,6 +124,7 @@ final class ConversationEngine: ObservableObject {
         }
 
         session.messages.removeAll()
+        session.wasCleared = true
         session.summary = SessionSummary()
         session.updatedAt = Date()
 

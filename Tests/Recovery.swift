@@ -7,7 +7,52 @@ struct Recovery {
         CodeSelection(language: "swift", fileName: file, selectedCode: code, timestamp: Date(), projectName: nil)
     }
 
+    static func relaunch(_ phase: String, root: URL) async throws {
+        let a = selection("let a = 1")
+        let b = selection("let b = 2")
+        let file = root.appendingPathComponent("selection.json")
+        let store = SessionStore(directory: root.appendingPathComponent("Sessions"))
+        let engine = ConversationEngine(store: store)
+        let watcher = SelectionWatcher(url: file)
+        let model = ConversationViewModel(engine: engine, watcher: watcher) { _, _, _ in "answer" }
+        switch phase {
+        case "clear":
+            await model.handleSelection(a)?.value
+            await model.handleSelection(b)?.value
+            model.handleSelection(a)
+            model.clearConversation(for: a.selectedCode)
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            try encoder.encode(a).write(to: file)
+        case "delete":
+            precondition(model.selectedCode == a.selectedCode && !model.isLoading && model.entries.isEmpty)
+            model.prompt = "fresh"
+            await model.send()?.value
+            precondition(model.entries == ["**You:** fresh", "answer"])
+            precondition(model.history.count == 2)
+            let original = model.activeID!
+            model.prompt = "draft"
+            model.resume(model.history.first { $0.selectedCode == b.selectedCode }!.id)
+            precondition(model.entries == ["**Explain**\n\nanswer"] && model.prompt.isEmpty)
+            model.resume(original)
+            precondition(model.prompt == "draft" && !model.isLoading)
+            model.deleteAllHistory()
+            precondition(model.deletionError == nil)
+        case "recover":
+            precondition(model.history.isEmpty && store.loadAll().isEmpty && watcher.loadCurrentSelection() == nil && model.selectedCode.isEmpty)
+            await model.handleSelection(a)?.value
+            precondition(model.entries == ["**Explain**\n\nanswer"])
+            try FileManager.default.removeItem(at: file)
+            try store.deleteAll()
+        default: fatalError("Unknown test phase")
+        }
+        watcher.stop()
+    }
+
     static func main() async throws {
+        if CommandLine.arguments.count == 3 {
+            return try await relaunch(CommandLine.arguments[1], root: URL(fileURLWithPath: CommandLine.arguments[2]))
+        }
         let tags = #"{"models":[{"name":"qwen3:1.7b","capabilities":["completion"]},{"name":"embeddinggemma","capabilities":["embedding"]},{"name":"remote","remote_host":"example"},{"name":"other:cloud"}]}"#
         let list = try JSONDecoder().decode(ModelList.self, from: Data(tags.utf8))
         precondition(list.localNames == ["qwen3:1.7b"])
@@ -34,8 +79,10 @@ struct Recovery {
         precondition(model.handleSelection(selection("  ")) == nil && model.isLoading)
         await model.handleSelection(b)?.value
         precondition(model.partial.isEmpty && model.entries == ["**Explain**\n\nexplain B"] && !model.isLoading)
-        precondition(model.handleSelection(a) == nil && model.isLoading && model.partial == "first")
-        precondition(model.handleSelection(b) == nil)
+        model.resume(model.history.first { $0.selectedCode == a.selectedCode }!.id)
+        precondition(model.isLoading && model.partial == "first")
+        model.resume(model.history.first { $0.selectedCode == b.selectedCode }!.id)
+        precondition(model.partial.isEmpty && !model.isLoading)
         model.prompt = "second question"
         await model.send()?.value
         let before = model.entries
@@ -63,7 +110,7 @@ struct Recovery {
         await actions.run(.review)?.value
         precondition(actions.prompt == "draft")
         let saved = try store.load(id: engine.currentID!)
-        precondition(saved.messages.suffix(2).map(\.content) == ["**Walkthrough**\n\nsteps", "**Review**\n\nfindings"])
+        precondition(saved.messages.suffix(4).map(\.content) == [ReadingAction.walkthrough.suggestion, "**Walkthrough**\n\nsteps", ReadingAction.review.suggestion, "**Review**\n\nfindings"])
         var failed = false
         let interrupted = ConversationViewModel(engine: engine, watcher: nil) { _, _, update in
             if failed { return "recovered" }
@@ -75,7 +122,7 @@ struct Recovery {
         await interrupted.run(.review)?.value
         precondition(interrupted.partial.isEmpty && !interrupted.isLoading)
         let after = try store.load(id: engine.currentID!)
-        precondition(after.messages.count == saved.messages.count)
+        precondition(after.messages.count == saved.messages.count + 1)
         precondition(interrupted.retryNotice != nil)
         await interrupted.retry()?.value
         precondition(interrupted.retryNotice == nil && interrupted.entries.last == "**Review**\n\nrecovered")
@@ -107,7 +154,7 @@ struct Recovery {
         await cancelled.value
         precondition(stopping.partial.isEmpty && stopping.retryNotice == nil)
         let final = try store.load(id: engine.currentID!)
-        precondition(final.messages.count == saved.messages.count + 3)
+        precondition(final.messages.count == saved.messages.count + 4)
         precondition(final.messages.suffix(2).map(\.content) == ["only once", "retried answer"])
         let selectionURL = directory.appendingPathComponent("selection.tmp")
         let encoder = JSONEncoder()

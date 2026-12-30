@@ -3,32 +3,55 @@ import SwiftUI
 struct MainView: View {
     
     @ObservedObject var viewModel: ConversationViewModel
+    @State private var columns = NavigationSplitViewVisibility.automatic
+
     var body: some View {
-        VStack(spacing: 0) {
-            HeaderView(model: viewModel)
-            
-            CodeCard(
-                code: viewModel.selectedCode.isEmpty ? "// Select code in Xcode to analyze" : viewModel.selectedCode,
-                language: viewModel.selectedLanguage
-            )
-            .frame(maxWidth: .infinity)
-            .fixedSize(horizontal: false, vertical: true)
-            
-            Divider()
-            
-            HStack {
-                ForEach(ReadingAction.allCases, id: \.self) { action in
-                    Button(action.rawValue) {
-                        viewModel.run(action)
+        NavigationSplitView(columnVisibility: $columns) {
+            List(selection: Binding<ConversationID?>(
+                get: { viewModel.activeID },
+                set: { if let id = $0 { viewModel.resume(id) } }
+            )) {
+                ForEach(viewModel.history) { chat in
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(verbatim: chat.selectedCode.trimmingCharacters(in: .whitespacesAndNewlines))
+                            .font(.system(.callout, design: .monospaced))
+                            .lineLimit(2)
+                        Text(chat.updatedAt, style: .relative)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
+                    .padding(.vertical, 5)
+                    .tag(chat.id)
                 }
             }
-            .disabled(!viewModel.canSend)
-            .padding(.top, 12)
+            .listStyle(.sidebar)
+            .overlay {
+                if viewModel.history.isEmpty { Text("No saved chats").foregroundStyle(.secondary) }
+            }
+            .navigationTitle("History")
+            .navigationSplitViewColumnWidth(min: 165, ideal: 220, max: 320)
+        } detail: {
+            conversation
+                .frame(minWidth: 410, minHeight: 540)
+        }
+        .navigationSplitViewStyle(.balanced)
+    }
 
+    private var conversation: some View {
+        VStack(spacing: 0) {
+            HeaderView(model: viewModel)
+            if !viewModel.selectedCode.isEmpty {
+                CodeCard(code: viewModel.selectedCode, language: viewModel.selectedLanguage)
+                    .id(viewModel.activeID)
+            }
             ZStack {
-                ResponseView(entries: viewModel.entries, partial: viewModel.partial)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if viewModel.selectedCode.isEmpty {
+                    ContentUnavailableView("Select Swift code", systemImage: "chevron.left.forwardslash.chevron.right",
+                        description: Text("Run the editor command in Xcode or open a saved chat."))
+                } else {
+                    ResponseView(entries: viewModel.entries, partial: viewModel.partial)
+                        .id(viewModel.activeID)
+                }
                 
                 if viewModel.isLoading && viewModel.partial.isEmpty {
                     ProgressView("Analyzing...")
@@ -59,6 +82,20 @@ struct MainView: View {
                 .padding(.top, 10)
             }
 
+            if viewModel.canSend {
+                HStack(spacing: 8) {
+                    ForEach(ReadingAction.allCases, id: \.self) { action in
+                        Button(action.rawValue) { viewModel.run(action) }
+                            .help(action.suggestion)
+                    }
+                    Spacer()
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+            }
+
             InputBar(
                 prompt: $viewModel.prompt
             ) {
@@ -66,7 +103,7 @@ struct MainView: View {
             }
             .disabled(!viewModel.canSend)
         }
-        .frame(width: 580, height: 620)
+
     }
 }
 

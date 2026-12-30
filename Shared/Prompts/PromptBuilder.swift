@@ -5,6 +5,14 @@ enum ReadingAction: String, CaseIterable {
     case walkthrough = "Walkthrough"
     case review = "Review"
 
+    var suggestion: String {
+        switch self {
+        case .explain: return "Explain what this code does."
+        case .walkthrough: return "Walk me through this code step by step."
+        case .review: return "Review this code for bugs and edge cases."
+        }
+    }
+
     var instruction: String {
         switch self {
         case .explain:

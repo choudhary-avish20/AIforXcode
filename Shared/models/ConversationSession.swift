@@ -22,6 +22,9 @@ struct ConversationSession: Codable, Identifiable {
 
     var selectedCode: String
 
+    var wasCleared: Bool?
+    var needsExplanation: Bool { messages.isEmpty && wasCleared != true }
+
     var summary: SessionSummary
     
     var messages: [ChatMessage]

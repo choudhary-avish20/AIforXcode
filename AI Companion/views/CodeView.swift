@@ -1,61 +1,36 @@
 import SwiftUI
 
-import SwiftUI
-
 struct CodeCard: View {
-
     let code: String
     let language: String
+    @State private var expanded = false
 
     var body: some View {
-
-        VStack(alignment: .leading, spacing: 12) {
-
-            // Header
-            HStack {
-
-                Text("Selected Code")
-                    .font(.headline)
-
-                Spacer()
-
-                Text(language)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(5)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(Color(nsColor:.gridColor)))
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                expanded.toggle()
+            } label: {
+                HStack {
+                    Label(language, systemImage: "chevron.left.forwardslash.chevron.right")
+                        .font(.headline)
+                    Spacer()
+                    Text(expanded ? "Show less" : "Show full snippet")
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                }
+                .contentShape(Rectangle())
             }
-
-            // Code Container
-            Text(code)
-                .font(.system(.body, design: .monospaced))
-                .frame(maxWidth: .infinity, minHeight: 130, alignment: .topLeading)
-                .padding(16)
-                .background(
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(Color(nsColor: .textBackgroundColor))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .stroke(Color(nsColor: .separatorColor))
-                )
+            .buttonStyle(.plain)
+            ScrollView([.horizontal, .vertical]) {
+                Text(verbatim: code)
+                    .font(.system(.body, design: .monospaced))
+                    .fixedSize()
+                    .textSelection(.enabled)
+            }
+            .frame(height: expanded ? 160 : 52)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 14)
+        .padding(12)
+        .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 10))
+        .padding(.horizontal, 16)
+        .padding(.top, 12)
     }
-}
-
-
-
-#Preview {
-    CodeCard(
-        code: """
-        func greet() {
-            print("Hello")
-        }
-        """,
-        language: "Swift"
-    )
 }

@@ -9,5 +9,7 @@ struct AI_CompanionApp: App {
         WindowGroup {
             MainView(viewModel: model)
         }
+        .defaultSize(width: 820, height: 700)
+        .commands { SidebarCommands() }
     }
 }

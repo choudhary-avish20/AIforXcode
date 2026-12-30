@@ -6,6 +6,9 @@ final class ConversationViewModel: ObservableObject {
     @Published private(set) var selectedCode = ""
     @Published private(set) var selectedLanguage = "Swift"
     @Published private(set) var entries: [String] = []
+    @Published private(set) var history: [ConversationSession] = []
+    @Published private(set) var activeID: ConversationID?
+    private var drafts: [ConversationID: String] = [:]
     @Published var prompt = ""
     @Published private(set) var isLoading = false
 
@@ -28,10 +31,13 @@ final class ConversationViewModel: ObservableObject {
         explainIfNeeded()
     }
 
+    private var awaitingExplanation = false
+
     private func explainIfNeeded() {
-        if engine.currentSession?.messages.isEmpty == true && canSend && retryNotice == nil {
-            run(.explain)
-        }
+        guard awaitingExplanation, canSend, let session = engine.currentSession,
+              session.needsExplanation, retryNotice == nil else { return }
+        awaitingExplanation = false
+        request(session, action: .explain)
     }
 
     func refreshModels() async {
@@ -90,6 +96,7 @@ final class ConversationViewModel: ObservableObject {
         }
         pending.values.forEach { $0.cancel() }
         pending.removeAll()
+        drafts.removeAll()
         requests.removeAll()
         partials.removeAll()
         notices.removeAll()
@@ -129,6 +136,7 @@ final class ConversationViewModel: ObservableObject {
          initialModel: String? = nil,
          generate: @escaping Generator) {
         self.engine = engine
+        history = engine.history
         self.selectedModel = initialModel ?? AIConfiguration.defaultModel
         self.generate = generate
         self.watcher = watcher
@@ -141,8 +149,15 @@ final class ConversationViewModel: ObservableObject {
         }
     }
 
+    func resume(_ id: ConversationID) {
+        guard let chat = history.first(where: { $0.id == id }) else { return }
+        let selection = CodeSelection(language: chat.language, fileName: "", selectedCode: chat.selectedCode,
+                                      timestamp: Date(), projectName: nil)
+        handleSelection(selection, automatic: false)
+    }
+
     @discardableResult
-    func handleSelection(_ selection: CodeSelection) -> Task<Void, Never>? {
+    func handleSelection(_ selection: CodeSelection, automatic: Bool = true) -> Task<Void, Never>? {
         guard !selection.selectedCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         let previous = engine.currentID
         do {
@@ -152,11 +167,15 @@ final class ConversationViewModel: ObservableObject {
             return nil
         }
         guard let session = engine.currentSession else { return nil }
-        if previous != session.id { prompt = "" }
+        if previous != session.id {
+            if let previous { drafts[previous] = prompt }
+            prompt = drafts.removeValue(forKey: session.id) ?? ""
+        }
         selectedCode = session.selectedCode
         selectedLanguage = session.language.capitalized
         render()
-        return session.messages.isEmpty && retryNotice == nil ? run(.explain) : nil
+        awaitingExplanation = automatic && session.needsExplanation && selectedModel.isEmpty
+        return automatic && session.needsExplanation && retryNotice == nil ? request(session, action: .explain) : nil
     }
 
     @discardableResult
@@ -169,9 +188,10 @@ final class ConversationViewModel: ObservableObject {
     @discardableResult
     func run(_ action: ReadingAction) -> Task<Void, Never>? {
         guard let session = engine.currentSession else { return nil }
-        return request(session, action: action)
+        return request(session, action: action, question: action.suggestion)
     }
 
+    @discardableResult
     private func request(_ session: ConversationSession, action: ReadingAction? = nil, question: String = "") -> Task<Void, Never>? {
         let id = session.id
         guard canSend else { return nil }
@@ -180,7 +200,7 @@ final class ConversationViewModel: ObservableObject {
         do {
             if !question.isEmpty {
                 try engine.append(to: id, role: .user, content: question)
-                prompt = ""
+                if action == nil { prompt = "" }
             }
         } catch {
             render(error: error)
@@ -213,7 +233,7 @@ final class ConversationViewModel: ObservableObject {
             }
             partials[id] = nil
             pending[id] = nil
-            if engine.currentID == id { render() }
+            if engine.currentID == id { render() } else { history = engine.history }
         }
         pending[id] = task
         render()
@@ -221,6 +241,8 @@ final class ConversationViewModel: ObservableObject {
     }
 
     private func render(error: Error? = nil) {
+        history = engine.history
+        activeID = engine.currentID
         partial = engine.currentID.flatMap { partials[$0] } ?? ""
         isLoading = engine.currentID.flatMap { pending[$0] } != nil
         retryNotice = engine.currentID.flatMap { notices[$0] }

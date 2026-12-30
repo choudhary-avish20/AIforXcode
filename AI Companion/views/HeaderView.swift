@@ -9,7 +9,7 @@ struct HeaderView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("AI Companion")
+                ViewThatFits { Text("AI Companion").fixedSize(); EmptyView() }
                 Spacer()
                 Circle()
                     .fill(model.models.isEmpty ? Color.orange : .green)
@@ -28,7 +28,7 @@ struct HeaderView: View {
                         ForEach(model.models, id: \.self) { Text($0).tag($0) }
                     }
                     .labelsHidden()
-                    .frame(width: 180)
+                    .frame(minWidth: 110, idealWidth: 150, maxWidth: 180)
                     .disabled(model.isLoading)
                 }
                 Button {
