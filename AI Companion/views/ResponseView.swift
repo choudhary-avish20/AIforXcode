@@ -3,6 +3,8 @@ import SwiftUI
 struct ResponseView: View {
     let entries: [String]
 
+    var partial = ""
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Conversation")
@@ -17,12 +19,21 @@ struct ResponseView: View {
                                 .textSelection(.enabled)
                                 .id(index)
                         }
+                        if !partial.isEmpty {
+                            Text(.init(partial))
+                                .lineSpacing(6)
+                            Color.clear.frame(height: 1).id("streamEnd")
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .onChange(of: entries, initial: true) {
+                .onChange(of: partial, initial: true) {
+                    if !partial.isEmpty { proxy.scrollTo("streamEnd", anchor: .bottom) }
+                }
+                .onChange(of: entries, initial: true) { _, _ in
+                    guard partial.isEmpty else { return }
                     if let latest = entries.indices.last {
-                        proxy.scrollTo(latest, anchor: .top)
+                        proxy.scrollTo(latest, anchor: .bottom)
                     }
                 }
             }

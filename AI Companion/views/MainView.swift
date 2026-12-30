@@ -28,10 +28,10 @@ struct MainView: View {
             .padding(.top, 12)
 
             ZStack {
-                ResponseView(entries: viewModel.entries)
+                ResponseView(entries: viewModel.entries, partial: viewModel.partial)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 
-                if viewModel.isLoading {
+                if viewModel.isLoading && viewModel.partial.isEmpty {
                     ProgressView("Analyzing...")
                         .padding()
                         .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .windowBackgroundColor).opacity(0.9)))
@@ -40,6 +40,26 @@ struct MainView: View {
             
             Divider()
             
+            if viewModel.isLoading {
+                Button("Stop", systemImage: "stop.fill") {
+                    viewModel.stop()
+                }
+                .keyboardShortcut(".", modifiers: .command)
+                .padding(.top, 10)
+            } else if let notice = viewModel.retryNotice {
+                HStack {
+                    Text(notice)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Retry", systemImage: "arrow.clockwise") {
+                        viewModel.retry()
+                    }
+                    .disabled(!viewModel.canSend)
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
+            }
+
             InputBar(
                 prompt: $viewModel.prompt
             ) {

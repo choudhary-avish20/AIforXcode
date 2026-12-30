@@ -13,7 +13,8 @@ final class OllamaClient {
         return try decoder.decode(ModelList.self, from: data).localNames
     }
 
-    func generate(prompt: String, model: String) async throws -> String {
+    @MainActor
+    func generate(prompt: String, model: String, onUpdate: (String) -> Void) async throws -> String {
         
         let url = URL(
             string: "\(AIConfiguration.host)/api/generate"
@@ -27,12 +28,12 @@ final class OllamaClient {
         let body = OllamaGenerateRequest(
             model: model,
             prompt: prompt,
-            stream: false
+            stream: true
         )
         
         request.httpBody = try JSONEncoder().encode(body)
         
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (bytes, response) = try await URLSession.shared.bytes(for: request)
         
         guard let httpResponse = response as? HTTPURLResponse else {
             throw URLError(.badServerResponse)
@@ -41,10 +42,27 @@ final class OllamaClient {
         guard (200...299).contains(httpResponse.statusCode) else {
             throw URLError(.badServerResponse)
         }
-        let ollamaResponse = try decoder.decode(
-            OllamaGenerateResponse.self,
-            from: data
-        )
-        return ollamaResponse.response
+        let transfer = bytes.task
+        return try await withTaskCancellationHandler {
+            var answer = ""
+            for try await line in bytes.lines {
+                try Task.checkCancellation()
+                guard !line.isEmpty else { continue }
+                let chunk = try decoder.decode(OllamaGenerateResponse.self, from: Data(line.utf8))
+                if !chunk.response.isEmpty {
+                    answer += chunk.response
+                    onUpdate(answer)
+                }
+                if chunk.done {
+                    guard !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                        throw URLError(.zeroByteResource)
+                    }
+                    return answer
+                }
+            }
+            throw URLError(.networkConnectionLost)
+        } onCancel: {
+            transfer.cancel()
+        }
     }
 }

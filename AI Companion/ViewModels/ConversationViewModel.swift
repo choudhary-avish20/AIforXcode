@@ -11,7 +11,10 @@ final class ConversationViewModel: ObservableObject {
 
     private let watcher: SelectionWatcher?
     private let engine: ConversationEngine
-    private let generate: (String, String) async throws -> String
+    typealias Generator = @MainActor (String, String, (String) -> Void) async throws -> String
+    private let generate: Generator
+    private var partials: [ConversationID: String] = [:]
+    @Published private(set) var partial = ""
     @Published private(set) var models: [String] = []
     @Published private(set) var selectedModel = ""
     @Published private(set) var status = "Checking Ollama…"
@@ -26,7 +29,7 @@ final class ConversationViewModel: ObservableObject {
     }
 
     private func explainIfNeeded() {
-        if engine.currentSession?.messages.isEmpty == true && canSend {
+        if engine.currentSession?.messages.isEmpty == true && canSend && retryNotice == nil {
             run(.explain)
         }
     }
@@ -50,17 +53,41 @@ final class ConversationViewModel: ObservableObject {
             status = "Ollama offline. Start Ollama and refresh."
         }
     }
-    private var pending: Set<ConversationID> = []
+
+    private struct Request {
+        let input: String
+        let prefix: String
+    }
+
+    private var pending: [ConversationID: Task<Void, Never>] = [:]
+    private var requests: [ConversationID: Request] = [:]
+    private var notices: [ConversationID: String] = [:]
+    @Published private(set) var retryNotice: String?
+
+    func stop() {
+        guard let id = engine.currentID, let task = pending.removeValue(forKey: id) else { return }
+        task.cancel()
+        partials[id] = nil
+        notices[id] = "Response stopped."
+        render()
+    }
+
+    @discardableResult
+    func retry() -> Task<Void, Never>? {
+        guard let id = engine.currentID, let request = requests[id], canSend else { return nil }
+        return start(request, for: id)
+    }
+
 
     convenience init() {
         self.init(engine: ConversationEngine(), watcher: SelectionWatcher(), initialModel: "") {
-            try await OllamaClient().generate(prompt: $0, model: $1)
+            try await OllamaClient().generate(prompt: $0, model: $1, onUpdate: $2)
         }
     }
 
     init(engine: ConversationEngine, watcher: SelectionWatcher?,
          initialModel: String = AIConfiguration.defaultModel,
-         generate: @escaping (String, String) async throws -> String) {
+         generate: @escaping Generator) {
         self.engine = engine
         self.selectedModel = initialModel
         self.generate = generate
@@ -89,7 +116,7 @@ final class ConversationViewModel: ObservableObject {
         selectedCode = session.selectedCode
         selectedLanguage = session.language.capitalized
         render()
-        return session.messages.isEmpty ? run(.explain) : nil
+        return session.messages.isEmpty && retryNotice == nil ? run(.explain) : nil
     }
 
     @discardableResult
@@ -107,8 +134,7 @@ final class ConversationViewModel: ObservableObject {
 
     private func request(_ session: ConversationSession, action: ReadingAction? = nil, question: String = "") -> Task<Void, Never>? {
         let id = session.id
-        let model = selectedModel
-        guard !model.isEmpty, pending.insert(id).inserted else { return nil }
+        guard canSend else { return nil }
         let instruction = action?.instruction ?? "Answer this follow-up concisely: \(question)"
         let input = PromptBuilder.build(session: session, instruction: instruction)
         do {
@@ -117,27 +143,47 @@ final class ConversationViewModel: ObservableObject {
                 prompt = ""
             }
         } catch {
-            pending.remove(id)
             render(error: error)
             return nil
         }
-        render()
-        return Task {
-            var failure: Error?
+        let prefix = action.map { "**\($0.rawValue)**\n\n" } ?? ""
+        return start(Request(input: input, prefix: prefix), for: id)
+    }
+
+    private func start(_ request: Request, for id: ConversationID) -> Task<Void, Never> {
+        let model = selectedModel
+        requests[id] = request
+        notices[id] = nil
+        let task = Task {
+            // Stop can be followed immediately by Retry, before the old stream unwinds.
+            guard !Task.isCancelled else { return }
             do {
-                let answer = try await generate(input, model)
-                let entry = action.map { "**\($0.rawValue)**\n\n\(answer)" } ?? answer
-                try engine.append(to: id, role: .assistant, content: entry)
+                let answer = try await generate(request.input, model) { text in
+                    guard !Task.isCancelled else { return }
+                    let entry = request.prefix + text
+                    self.partials[id] = entry
+                    if self.engine.currentID == id { self.partial = entry }
+                }
+                guard !Task.isCancelled else { return }
+                try engine.append(to: id, role: .assistant, content: request.prefix + answer)
+                requests[id] = nil
             } catch {
-                failure = error
+                guard !Task.isCancelled else { return }
+                notices[id] = error.localizedDescription
             }
-            pending.remove(id)
-            if engine.currentID == id { render(error: failure) }
+            partials[id] = nil
+            pending[id] = nil
+            if engine.currentID == id { render() }
         }
+        pending[id] = task
+        render()
+        return task
     }
 
     private func render(error: Error? = nil) {
-        isLoading = engine.currentID.map { pending.contains($0) } ?? false
+        partial = engine.currentID.flatMap { partials[$0] } ?? ""
+        isLoading = engine.currentID.flatMap { pending[$0] } != nil
+        retryNotice = engine.currentID.flatMap { notices[$0] }
         var entries = engine.currentSession?.messages.map {
             $0.role == .user ? "**You:** \($0.content)" : $0.content
         } ?? []

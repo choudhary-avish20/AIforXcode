@@ -15,8 +15,9 @@ struct Recovery {
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = SessionStore(directory: directory)
         var delayed: CheckedContinuation<String, Never>?
-        let model = ConversationViewModel(engine: ConversationEngine(store: store), watcher: nil) { input, _ in
+        let model = ConversationViewModel(engine: ConversationEngine(store: store), watcher: nil) { input, _, update in
             if input.contains("first question") {
+                update("first")
                 return await withCheckedContinuation { delayed = $0 }
             }
             if input.contains("second question") { return "second answer" }
@@ -28,10 +29,12 @@ struct Recovery {
         model.prompt = "  first question  "
         let first = model.send()!
         while delayed == nil { await Task.yield() }
+        precondition(model.partial == "first")
+        precondition(store.loadAll().first?.messages.last?.role == .user)
         precondition(model.handleSelection(selection("  ")) == nil && model.isLoading)
         await model.handleSelection(b)?.value
-        precondition(model.entries == ["**Explain**\n\nexplain B"] && !model.isLoading)
-        precondition(model.handleSelection(a) == nil && model.isLoading)
+        precondition(model.partial.isEmpty && model.entries == ["**Explain**\n\nexplain B"] && !model.isLoading)
+        precondition(model.handleSelection(a) == nil && model.isLoading && model.partial == "first")
         precondition(model.handleSelection(b) == nil)
         model.prompt = "second question"
         await model.send()?.value
@@ -41,13 +44,13 @@ struct Recovery {
         precondition(model.entries == before && !model.isLoading)
 
         let engine = ConversationEngine(store: SessionStore(directory: directory))
-        let reopened = ConversationViewModel(engine: engine, watcher: nil) { _, _ in fatalError("Unexpected regeneration") }
+        let reopened = ConversationViewModel(engine: engine, watcher: nil) { _, _, _ in fatalError("Unexpected regeneration") }
         precondition(reopened.handleSelection(selection(a.selectedCode, file: "Other.swift")) == nil)
         precondition(engine.currentSession?.messages.map(\.content) == ["**Explain**\n\nexplain A", "first question", "first answer"])
         precondition(reopened.entries.contains("**You:** first question") && reopened.entries.contains("first answer"))
         precondition(reopened.handleSelection(b) == nil && reopened.entries == before)
         precondition(engine.currentSession?.messages.map(\.content) == ["**Explain**\n\nexplain B", "second question", "second answer"])
-        let actions = ConversationViewModel(engine: engine, watcher: nil) { input, _ in
+        let actions = ConversationViewModel(engine: engine, watcher: nil) { input, _, update in
             precondition(input.contains(b.selectedCode) && !input.contains(a.selectedCode))
             precondition(input.contains("second question"))
             if input.hasSuffix(ReadingAction.walkthrough.instruction) { return "steps" }
@@ -61,6 +64,51 @@ struct Recovery {
         precondition(actions.prompt == "draft")
         let saved = try store.load(id: engine.currentID!)
         precondition(saved.messages.suffix(2).map(\.content) == ["**Walkthrough**\n\nsteps", "**Review**\n\nfindings"])
-        print("Conversation recovery and reading actions passed")
+        var failed = false
+        let interrupted = ConversationViewModel(engine: engine, watcher: nil) { _, _, update in
+            if failed { return "recovered" }
+            failed = true
+            update("unfinished")
+            throw URLError(.networkConnectionLost)
+        }
+        interrupted.handleSelection(b)
+        await interrupted.run(.review)?.value
+        precondition(interrupted.partial.isEmpty && !interrupted.isLoading)
+        let after = try store.load(id: engine.currentID!)
+        precondition(after.messages.count == saved.messages.count)
+        precondition(interrupted.retryNotice != nil)
+        await interrupted.retry()?.value
+        precondition(interrupted.retryNotice == nil && interrupted.entries.last == "**Review**\n\nrecovered")
+
+        var original: String?
+        delayed = nil
+        let stopping = ConversationViewModel(engine: engine, watcher: nil) { input, _, update in
+            if let original {
+                precondition(original == input)
+                return "retried answer"
+            }
+            original = input
+            update("partial")
+            let late = await withCheckedContinuation { delayed = $0 }
+            update(late)
+            return late
+        }
+        stopping.handleSelection(b)
+        stopping.prompt = "only once"
+        let cancelled = stopping.send()!
+        while delayed == nil { await Task.yield() }
+        stopping.stop()
+        precondition(!stopping.isLoading && stopping.partial.isEmpty)
+        stopping.handleSelection(a)
+        precondition(stopping.retryNotice == nil && stopping.retry() == nil)
+        stopping.handleSelection(b)
+        await stopping.retry()?.value
+        delayed!.resume(returning: "late answer")
+        await cancelled.value
+        precondition(stopping.partial.isEmpty && stopping.retryNotice == nil)
+        let final = try store.load(id: engine.currentID!)
+        precondition(final.messages.count == saved.messages.count + 3)
+        precondition(final.messages.suffix(2).map(\.content) == ["only once", "retried answer"])
+        print("Recovery, reading actions, streaming, cancellation and retry passed")
     }
 }
