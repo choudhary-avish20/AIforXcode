@@ -131,6 +131,13 @@ final class ConversationViewModel: ObservableObject {
         self.init(engine: ConversationEngine(), watcher: SelectionWatcher(), initialModel: "") {
             try await OllamaClient().generate(prompt: $0, model: $1, onUpdate: $2)
         }
+        // Keep the menu status current even after the window closes.
+        Task { [weak self] in
+            while self != nil && !Task.isCancelled {
+                await self?.refreshModels()
+                try? await Task.sleep(for: .seconds(15))
+            }
+        }
     }
 
     init(engine: ConversationEngine, watcher: SelectionWatcher?,

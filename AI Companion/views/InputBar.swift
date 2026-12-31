@@ -1,9 +1,15 @@
 import SwiftUI
 
+extension Notification.Name {
+    static let focusMessage = Notification.Name("AICompanion.focusMessage")
+}
+
 struct InputBar: View {
 
     @Binding var prompt: String
 
+    @Environment(\.isEnabled) private var isEnabled
+    @FocusState private var focused: Bool
     let onSend: () -> Void
 
     var body: some View {
@@ -14,6 +20,10 @@ struct InputBar: View {
                 text: $prompt
             )
             .textFieldStyle(.plain)
+            .focused($focused)
+            .onReceive(NotificationCenter.default.publisher(for: .focusMessage)) { _ in
+                if isEnabled { focused = true }
+            }
             .onSubmit {
                 onSend()
             }

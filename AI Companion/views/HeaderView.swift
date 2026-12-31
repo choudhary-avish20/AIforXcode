@@ -77,11 +77,5 @@ struct HeaderView: View {
             get: { model.deletionError != nil },
             set: { if !$0 { model.deletionError = nil } }
         )) { Button("OK") {} } message: { Text(model.deletionError ?? "") }
-        .task {
-            while !Task.isCancelled {
-                await model.refreshModels()
-                try? await Task.sleep(for: .seconds(15))
-            }
-        }
     }
 }
