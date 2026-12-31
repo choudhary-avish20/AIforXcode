@@ -52,6 +52,42 @@ struct Recovery {
         watcher.stop()
     }
 
+    static func checkSetup(store: SessionStore) async {
+        let suite = "AICompanionTests." + UUID().uuidString
+        let preferences = UserDefaults(suiteName: suite)!
+        defer { preferences.removePersistentDomain(forName: suite) }
+        var installed: [String]?
+        func launch() -> ConversationViewModel {
+            ConversationViewModel(engine: ConversationEngine(store: store), watcher: nil,
+                                  initialModel: "", preferences: preferences, loadModels: {
+                guard let installed else { throw URLError(.cannotConnectToHost) }
+                return installed
+            }) { _, _, _ in fatalError("Setup must not send a test prompt") }
+        }
+        let model = launch()
+        precondition(model.needsSetup && model.connection == .checking)
+        await model.refreshModels()
+        precondition(model.connection == .offline && !model.canSend)
+        model.finishSetup()
+        let skipped = launch()
+        precondition(!skipped.needsSetup)
+        installed = []
+        await skipped.refreshModels()
+        precondition(skipped.connection == .empty && skipped.selectedModel.isEmpty)
+        installed = ["local:test", AIConfiguration.defaultModel]
+        await skipped.refreshModels()
+        precondition(skipped.connection == .connected && skipped.selectedModel == AIConfiguration.defaultModel)
+        skipped.chooseModel("local:test")
+        skipped.deleteAllHistory()
+        let reopened = launch()
+        await reopened.refreshModels()
+        precondition(!reopened.needsSetup && reopened.selectedModel == "local:test")
+        installed = [AIConfiguration.defaultModel]
+        await reopened.refreshModels()
+        precondition(reopened.selectedModel.isEmpty)
+        print("First launch, offline setup, model selection and saved preferences passed")
+    }
+
     static func main() async throws {
         if CommandLine.arguments.count == 3 {
             return try await relaunch(CommandLine.arguments[1], root: URL(fileURLWithPath: CommandLine.arguments[2]))
@@ -63,6 +99,7 @@ struct Recovery {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = SessionStore(directory: directory)
+        await checkSetup(store: store)
         var delayed: CheckedContinuation<String, Never>?
         let model = ConversationViewModel(engine: ConversationEngine(store: store), watcher: nil) { input, _, update in
             if input.contains("first question") {

@@ -1,6 +1,6 @@
 # AIForXcode · Final v1 roadmap
 
-**M3 is underway — finish Settings and first-launch onboarding next.** The [v1 scope](v1-scope.md) defines what ships. All three [deferred improvements](improvements.md) are included in M3.
+**M3 is underway — finish the app icon and visual polish next.** The [v1 scope](v1-scope.md) defines what ships. All three [deferred improvements](improvements.md) are included in M3.
 
 | Milestone | Status | Exit criteria |
 | --- | --- | --- |
@@ -26,7 +26,7 @@ Build in this order so each change can be checked against the working conversati
 - [x] **Reading experience.** Render Markdown and highlight Swift. Verify streaming, indentation, copying, cancellation and retry with a multiline response. Check saved replies after relaunch.
 - [x] **Window activation and floating.** Verified launching, bringing forward, unhiding, restoring from minimized, toggling the pin and reopening the same snippet from Xcode.
 - [x] **Menu bar and keyboard shortcuts.** Verified menu bar access and keyboard shortcuts.
-- [ ] **Settings and onboarding.** Check extension guidance, model selection, local data controls and setup recovery.
+- [x] **Settings and onboarding.** Check extension guidance, model selection, local data controls and setup recovery.
 - [ ] **Visual finish.** Finish the app icon and state design. Test keyboard navigation, both appearances and first launch without Ollama.
 
 ## M4 · Release

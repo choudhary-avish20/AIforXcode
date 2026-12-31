@@ -12,6 +12,12 @@ struct AI_CompanionApp: App {
     var body: some Scene {
         Window("AI Companion", id: "companion") {
             MainView(viewModel: model)
+                .sheet(isPresented: Binding(
+                    get: { model.needsSetup },
+                    set: { if !$0 { model.finishSetup() } }
+                )) {
+                    SetupGuide(model: model) { model.finishSetup() }
+                }
                 .onAppear {
                     // Keep this action available after SwiftUI releases the window.
                     delegate.onToggle = { [openWindow] in Self.toggleCompanion(openWindow) }
@@ -54,27 +60,9 @@ struct AI_CompanionApp: App {
         }
 
         Settings {
-            Form {
-                Section("Window") {
-                    Toggle("Keep on top", isOn: $keepOnTop)
-                    LabeledContent("Show or hide companion", value: delegate.shortcutUnavailable
-                                   ? "⌃⌥Space unavailable" : "⌃⌥Space")
-                }
-                Section("Ollama") {
-                    LabeledContent("Connection", value: model.status)
-                    if !model.models.isEmpty {
-                        Picker("Local model", selection: Binding(get: { model.selectedModel }, set: model.chooseModel)) {
-                            if model.selectedModel.isEmpty { Text("Choose model").tag("") }
-                            ForEach(model.models, id: \.self) { Text($0).tag($0) }
-                        }
-                        .disabled(model.isLoading)
-                    }
-                    Button("Refresh Models") { Task { await model.refreshModels() } }
-                }
-            }
-            .formStyle(.grouped)
-            .frame(width: 440, height: 310)
+            CompanionSettings(model: model, shortcutUnavailable: delegate.shortcutUnavailable)
         }
+        .windowLevel(keepOnTop ? .floating : .normal)
     }
 
     private static var companion: NSWindow? {

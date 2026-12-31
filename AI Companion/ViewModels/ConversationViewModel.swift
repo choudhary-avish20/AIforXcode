@@ -21,14 +21,36 @@ final class ConversationViewModel: ObservableObject {
     @Published private(set) var partial = ""
     @Published private(set) var models: [String] = []
     @Published private(set) var selectedModel = ""
-    @Published private(set) var status = "Checking Ollama…"
-    private var refreshing = false
+    enum Connection {
+        case checking, offline, empty, connected
+    }
+
+    @Published private(set) var connection = Connection.checking
+    @Published private(set) var refreshing = false
+    @Published private(set) var needsSetup: Bool
+    private let preferences: UserDefaults
+    private let loadModels: () async throws -> [String]
+
+    var status: String {
+        switch connection {
+        case .checking: return "Checking Ollama…"
+        case .offline: return "Ollama offline. Start Ollama and refresh."
+        case .empty: return "No local models. Run ollama pull \(AIConfiguration.defaultModel)"
+        case .connected: return "Connected"
+        }
+    }
+
+    func finishSetup() {
+        preferences.set(true, forKey: "didFinishSetup")
+        needsSetup = false
+    }
+
     var canSend: Bool { !selectedModel.isEmpty && !isLoading && !selectedCode.isEmpty }
 
     func chooseModel(_ name: String) {
         guard models.contains(name) else { return }
         selectedModel = name
-        UserDefaults.standard.set(name, forKey: "ollamaModel")
+        preferences.set(name, forKey: "ollamaModel")
         explainIfNeeded()
     }
 
@@ -46,18 +68,18 @@ final class ConversationViewModel: ObservableObject {
         refreshing = true
         defer { refreshing = false }
         do {
-            let names = try await OllamaClient().installedModels()
-            let preferred = UserDefaults.standard.string(forKey: "ollamaModel") ?? AIConfiguration.defaultModel
+            let names = try await loadModels()
+            let preferred = preferences.string(forKey: "ollamaModel") ?? AIConfiguration.defaultModel
             let previous = selectedModel
             models = names
             selectedModel = names.contains(preferred) ? preferred : ""
-            status = names.isEmpty ? "No local models. Run ollama pull qwen3:1.7b" : "Connected"
+            connection = names.isEmpty ? .empty : .connected
             if previous.isEmpty { explainIfNeeded() }
         } catch {
             guard !Task.isCancelled else { return }
             models = []
             selectedModel = ""
-            status = "Ollama offline. Start Ollama and refresh."
+            connection = .offline
         }
     }
 
@@ -142,7 +164,12 @@ final class ConversationViewModel: ObservableObject {
 
     init(engine: ConversationEngine, watcher: SelectionWatcher?,
          initialModel: String? = nil,
+         preferences: UserDefaults = .standard,
+         loadModels: @escaping () async throws -> [String] = { try await OllamaClient().installedModels() },
          generate: @escaping Generator) {
+        self.preferences = preferences
+        self.needsSetup = !preferences.bool(forKey: "didFinishSetup")
+        self.loadModels = loadModels
         self.engine = engine
         history = engine.history
         self.selectedModel = initialModel ?? AIConfiguration.defaultModel
