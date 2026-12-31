@@ -9,6 +9,7 @@ final class SourceEditorCommand: NSObject, XCSourceEditorCommand {
     ) {
         let buffer = invocation.buffer
         guard
+            buffer.selections.count == 1,
             let selectionRange = buffer.selections.firstObject as? XCSourceTextRange
         else {
             completionHandler(nil)
@@ -52,48 +53,6 @@ final class SourceEditorCommand: NSObject, XCSourceEditorCommand {
         }
     }
     
-    func replaceSelection(
-        in buffer: XCSourceTextBuffer,
-        range: XCSourceTextRange,
-        with replacement: String
-    ){
-        let startLine = range.start.line
-        let startColumn = range.start.column
-        
-        let endLine = range.end.line
-        let endColumn = range.end.column
-
-        guard
-            let firstLine = buffer.lines[startLine] as? String,
-            let lastLine = buffer.lines[endLine] as? String
-        else {
-            return
-        }
-        let start = firstLine.index(firstLine.startIndex,offsetBy: startColumn)
-        let end = lastLine.index(lastLine.startIndex,offsetBy: endColumn)
-        
-        let head = String(firstLine[..<start])
-        let tail = String(lastLine[end...])
-        
-        var replacementLines = replacement.components(separatedBy: .newlines)
-        
-        replacementLines[0] = head + replacementLines[0]
-        replacementLines[replacementLines.count - 1] += tail
-        
-        print("buffer.lines.count =", buffer.lines.count)
-        print("startLine =", startLine)
-        print("endLine =", endLine)
-        print("range length =", endLine - startLine + 1)
-        
-        buffer.lines.replaceObjects(
-            in: NSRange(
-                location: startLine,
-                length: endLine - startLine + 1
-            ),
-            withObjectsFrom: replacementLines
-        )
-    }
-
     func selectedText(
         from buffer: XCSourceTextBuffer,
         range: XCSourceTextRange
@@ -148,5 +107,3 @@ final class SourceEditorCommand: NSObject, XCSourceEditorCommand {
         return result
     }
 }
-
-

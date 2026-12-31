@@ -1,6 +1,6 @@
 # AIForXcode · Final v1 roadmap
 
-**M3 is complete. Next up is M4 release preparation.** The [v1 scope](v1-scope.md) defines what ships. M3 delivered all three [deferred improvements](improvements.md).
+**v1 is distributed as source code on GitHub.** The [v1 scope](v1-scope.md) defines what ships. M3 delivered all three [deferred improvements](improvements.md).
 
 | Milestone | Status | Exit criteria |
 | --- | --- | --- |
@@ -8,7 +8,7 @@
 | M1 · Recovery | Complete | Both schemes build and snippet conversations survive switching and relaunch. |
 | M2 · Reading workflow | Complete | Both data controls passed the cross-process relaunch checks below. |
 | M3 · UI overhaul | Complete | The redesigned companion passed the checks below. |
-| M4 · Release | Planned | The packaged app passes the [acceptance walkthrough](v1-scope.md#acceptance-walkthrough) and a contributor can build it from the README. |
+| M4 · Source publication | Complete | Source, setup instructions, screenshots, licensing and contribution guidance are available on GitHub. |
 
 ## M2 · Close out data controls
 
@@ -29,8 +29,10 @@ The following checks cover the companion and extension host.
 - [x] **Settings and onboarding.** Check extension guidance, model selection, local data controls and setup recovery.
 - [x] **Visual finish.** Verified the shared app icon, extension setup window, keyboard focus, light and dark appearances, and first launch with Ollama offline.
 
-## M4 · Release
+## M4 · Source publication
 
-- [ ] Run regression tests and verify a clean build. Document tested macOS, Xcode and Ollama versions, setup, local storage, limitations and troubleshooting.
-- [ ] Choose a license, add contribution instructions and verify the README from a fresh checkout.
-- [ ] Package the app and extension. Run the full acceptance walkthrough on that build, then capture screenshots and a short demo of the shipped workflow.
+- [x] Verify a clean checkout, both builds and regression tests.
+- [x] Document the development environment, signing, setup, local storage, limitations and troubleshooting in the [README](../readme.md).
+- [x] Add [MIT licensing](../LICENSE), [contribution instructions](../CONTRIBUTING.md) and light and dark screenshots.
+
+Binary distribution and its packaged [acceptance walkthrough](v1-scope.md#acceptance-walkthrough) are outside this source publication.

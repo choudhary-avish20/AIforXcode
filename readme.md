@@ -4,7 +4,15 @@
 
 Select Swift code in Xcode and ask questions about it in a floating Mac companion. AIForXcode uses [Ollama](https://ollama.com/download/mac) on your Mac. The extension reads your selection and leaves the source file unchanged.
 
-**Status** · The v1 companion and UI are complete through M3. Build from source until the packaged release is available. See the [roadmap](docs/roadmap.md) and [v1 scope](docs/v1-scope.md).
+[Build from source](#run-from-source) · [Keyboard shortcuts](#keyboard-shortcuts) · [Troubleshooting](#troubleshooting) · [MIT license](LICENSE)
+
+## Screenshots
+
+| Explain · Light | Review · Dark |
+| --- | --- |
+| ![Light appearance showing an explanation of firstItem and the unchecked array access](docs/media/explain-light.png) | ![Dark appearance showing a follow-up question and review of the same Swift selection](docs/media/review-dark.png) |
+
+These screenshots show the companion’s conversation pane with a curated sample transcript. Actual replies depend on your local model.
 
 ## How it works
 
@@ -22,7 +30,7 @@ The resizable window supports light and dark appearances. Pin it above Xcode, br
 
 ## Run from source
 
-The project's deployment target is macOS 15.7. The development Mac runs macOS 27.2.1 with Xcode 27.3 and Ollama 0.40.26. Compatibility with earlier tool versions has not been verified.
+AIForXcode is distributed as source code. You need a Mac, Xcode, a signing team that can use App Groups, and Ollama. The project's deployment target is macOS 15.7. The development Mac runs macOS 27.2.1 with Xcode 27.3 and Ollama 0.40.26. Compatibility with earlier tool versions has not been verified.
 
 ### 1. Prepare a local model
 
@@ -58,7 +66,7 @@ The extension and companion must share an App Group. If your team needs a differ
 3. Run the **AI Companion** scheme once with **⌘R** so macOS can locate it. Follow the setup guide and select a model. You can reopen the guide in **Settings → General**.
 4. Select a single contiguous Swift snippet, then choose **Editor → AIForXcodeExtension → Source Editor Command**. Subsequent invocations launch or bring forward the companion automatically.
 
-Try selecting `firstItem` in [test.swift](AIForXcode/test.swift) and asking “What happens if the array is empty?”
+Open [Examples/Snippets.swift](Examples/Snippets.swift) in Xcode with **File → Open**. Try selecting the entire `firstItem` function and asking “What happens if the array is empty?”
 
 ## Keyboard shortcuts
 
@@ -86,6 +94,12 @@ The App Group container (`group.com.AvishC.AIForXcode` by default) stores the re
 - **Settings → History → Clear This Conversation** removes the messages and keeps the snippet available.
 - **Delete All History** removes every saved conversation and the retained selection. Model and window preferences remain.
 
+## Limitations
+
+- Select one contiguous Swift range at a time. Multiple selections are ignored.
+- The model sees the selected text and recent conversation, so it may miss assumptions made elsewhere in your project.
+- Check model answers against the code. For example, the sample’s `items[0]` compiles but traps at runtime if the array is empty. A local model may incorrectly describe this as a compile-time error.
+
 ## Troubleshooting
 
 | Symptom | What to try |
@@ -107,3 +121,10 @@ xcodebuild -project AIForXcode.xcodeproj -scheme AIForXcode -configuration Debug
 ```
 
 The tests use disposable chats, simulated replies and an isolated pasteboard. They cover setup, conversation recovery, streaming, cancellation, retry, Markdown, copying and deletion across launches. For live Xcode and Ollama checks, follow the [acceptance walkthrough](docs/v1-scope.md#acceptance-walkthrough).
+
+
+## Contributing and license
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the code map, testing steps and pull request guidelines. The [v1 scope](docs/v1-scope.md) and [roadmap](docs/roadmap.md) describe the project boundaries.
+
+Copyright © 2026 Avish Choudhary. Released under the [MIT License](LICENSE).
