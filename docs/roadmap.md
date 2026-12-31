@@ -1,13 +1,13 @@
 # AIForXcode · Final v1 roadmap
 
-**M3 is underway — finish the app icon and visual polish next.** The [v1 scope](v1-scope.md) defines what ships. All three [deferred improvements](improvements.md) are included in M3.
+**M3 is complete. Next up is M4 release preparation.** The [v1 scope](v1-scope.md) defines what ships. M3 delivered all three [deferred improvements](improvements.md).
 
 | Milestone | Status | Exit criteria |
 | --- | --- | --- |
 | M0 · Product definition | Complete | Local, read-only Swift understanding is the release focus. |
 | M1 · Recovery | Complete | Both schemes build and snippet conversations survive switching and relaunch. |
 | M2 · Reading workflow | Complete | Both data controls passed the cross-process relaunch checks below. |
-| M3 · UI overhaul | In progress | The redesigned companion passes all four checks below. |
+| M3 · UI overhaul | Complete | The redesigned companion passed the checks below. |
 | M4 · Release | Planned | The packaged app passes the [acceptance walkthrough](v1-scope.md#acceptance-walkthrough) and a contributor can build it from the README. |
 
 ## M2 · Close out data controls
@@ -19,7 +19,7 @@ Previous live checks passed for Explain, Walkthrough, Review, connection status,
 
 ## M3 · UI overhaul
 
-Build in this order so each change can be checked against the working conversation flow.
+The following checks cover the companion and extension host.
 
 - [x] **Window and layout.** Replace the fixed 580 × 620 layout with a resizable native window, collapsible sidebar, compact snippet preview, scrolling transcript and pinned composer. Check narrow and wide layouts with long code.
 - [x] **History and suggestions.** Resume chats without Xcode, including after relaunch. Verify selection identity, draft preservation, visible action prompts and isolation during streaming. Repeat both M2 checks with the sidebar visible.
@@ -27,7 +27,7 @@ Build in this order so each change can be checked against the working conversati
 - [x] **Window activation and floating.** Verified launching, bringing forward, unhiding, restoring from minimized, toggling the pin and reopening the same snippet from Xcode.
 - [x] **Menu bar and keyboard shortcuts.** Verified menu bar access and keyboard shortcuts.
 - [x] **Settings and onboarding.** Check extension guidance, model selection, local data controls and setup recovery.
-- [ ] **Visual finish.** Finish the app icon and state design. Test keyboard navigation, both appearances and first launch without Ollama.
+- [x] **Visual finish.** Verified the shared app icon, extension setup window, keyboard focus, light and dark appearances, and first launch with Ollama offline.
 
 ## M4 · Release
 

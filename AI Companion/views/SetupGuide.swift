@@ -3,7 +3,13 @@ import SwiftUI
 struct SetupGuide: View {
     @ObservedObject var model: ConversationViewModel
     let finish: () -> Void
-    @State private var page = 0
+    @State private var page: Int
+
+    init(model: ConversationViewModel, startAtModel: Bool = false, finish: @escaping () -> Void) {
+        self.model = model
+        self.finish = finish
+        _page = State(initialValue: startAtModel ? 2 : 0)
+    }
 
     private let titles = ["Understand Swift locally", "Enable the Xcode extension", "Choose a local model"]
     private let icons = ["lock.shield", "hammer", "cpu"]
@@ -11,9 +17,14 @@ struct SetupGuide: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
-                Image(systemName: icons[page])
-                    .font(.system(size: 28, weight: .medium))
-                    .foregroundStyle(Color.accentColor)
+                if page == 0 {
+                    Image(nsImage: NSApp.applicationIconImage)
+                        .resizable().frame(width: 48, height: 48)
+                } else {
+                    Image(systemName: icons[page])
+                        .font(.system(size: 28, weight: .medium))
+                        .foregroundStyle(Color.accentColor)
+                }
                 Spacer()
                 Text("Step \(page + 1) of \(titles.count)").foregroundStyle(.secondary)
             }

@@ -1,8 +1,14 @@
 import SwiftUI
 
+private enum Guide: Int, Identifiable {
+    case setup, model
+    var id: Int { rawValue }
+}
+
 struct MainView: View {
     
     @ObservedObject var viewModel: ConversationViewModel
+    @State private var guide: Guide?
     @State private var columns = NavigationSplitViewVisibility.automatic
 
     var body: some View {
@@ -16,7 +22,7 @@ struct MainView: View {
                         Text(verbatim: chat.selectedCode.trimmingCharacters(in: .whitespacesAndNewlines))
                             .font(.system(.callout, design: .monospaced))
                             .lineLimit(2)
-                        Text(chat.updatedAt, style: .relative)
+                        Text(chat.updatedAt.formatted(date: .abbreviated, time: .shortened))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -35,42 +41,59 @@ struct MainView: View {
                 .frame(minWidth: 410, minHeight: 540)
         }
         .navigationSplitViewStyle(.balanced)
+        .sheet(item: $guide) { step in
+            SetupGuide(model: viewModel, startAtModel: step == .model) { guide = nil }
+        }
     }
 
     private var conversation: some View {
         VStack(spacing: 0) {
-            HeaderView(model: viewModel)
+            HeaderView(model: viewModel) { guide = .model }
             if !viewModel.selectedCode.isEmpty {
                 CodeCard(code: viewModel.selectedCode, language: viewModel.selectedLanguage)
                     .id(viewModel.activeID)
             }
-            ZStack {
+            Group {
                 if viewModel.selectedCode.isEmpty {
-                    ContentUnavailableView("Select Swift code", systemImage: "chevron.left.forwardslash.chevron.right",
-                        description: Text("Run the editor command in Xcode or open a saved chat."))
+                    ContentUnavailableView {
+                        Label {
+                            Text("Select Swift code in Xcode")
+                        } icon: {
+                            Image(nsImage: NSApp.applicationIconImage)
+                                .resizable().frame(width: 76, height: 76)
+                        }
+                    } description: {
+                        Text("Choose Editor → AIForXcodeExtension → Source Editor Command, or open a saved chat from History.")
+                    } actions: {
+                        Button("Show Setup Guide") { guide = .setup }
+                    }
+                } else if viewModel.entries.isEmpty && !viewModel.isLoading && viewModel.retryNotice == nil {
+                    ContentUnavailableView("Start a conversation", systemImage: "bubble.left.and.bubble.right",
+                        description: Text(viewModel.canSend ? "Choose a suggestion or ask about this snippet." : (viewModel.models.isEmpty ? viewModel.status : "Choose a local model above.")))
                 } else {
                     ResponseView(entries: viewModel.entries, partial: viewModel.partial)
                         .id(viewModel.activeID)
                 }
-                
-                if viewModel.isLoading && viewModel.partial.isEmpty {
-                    ProgressView("Analyzing...")
-                        .padding()
-                        .background(RoundedRectangle(cornerRadius: 10).fill(Color(nsColor: .windowBackgroundColor).opacity(0.9)))
-                }
             }
-            
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
-            
+
             if viewModel.isLoading {
-                Button("Stop", systemImage: "stop.fill") {
-                    viewModel.stop()
+                HStack {
+                    ProgressView().controlSize(.small)
+                    Text(viewModel.partial.isEmpty ? "Waiting for Ollama…" : "Writing response…")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Stop", systemImage: "stop.fill") { viewModel.stop() }
+                        .keyboardShortcut(".", modifiers: .command)
                 }
-                .keyboardShortcut(".", modifiers: .command)
+                .padding(.horizontal, 20)
                 .padding(.top, 10)
             } else if let notice = viewModel.retryNotice {
                 HStack {
                     Text(notice)
+                        .lineLimit(3)
+                        .help(notice)
                         .foregroundStyle(.secondary)
                     Spacer()
                     Button("Retry", systemImage: "arrow.clockwise") {
@@ -103,7 +126,7 @@ struct MainView: View {
             }
             .disabled(!viewModel.canSend)
         }
-
+        .background(Color(nsColor: .windowBackgroundColor))
     }
 }
 

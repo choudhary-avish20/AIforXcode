@@ -40,7 +40,7 @@ struct InputBar: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 14)
-                .stroke(Color(nsColor: .separatorColor))
+                .stroke(focused ? Color.accentColor : Color(nsColor: .separatorColor), lineWidth: focused ? 2 : 1)
         )
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
@@ -68,17 +68,8 @@ struct SendButton: View {
                 )
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("Send message")
+        .help("Send message (Return)")
         .disabled(!isEnabled)
     }
 }
-
-//#Preview {
-//    @Previewable
-//    @State var prompt = ""
-//
-//    InputBar(
-//        prompt: $prompt
-//    ) {
-//
-//    }
-//}

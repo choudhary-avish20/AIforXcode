@@ -3,32 +3,42 @@ import SwiftUI
 struct HeaderView: View {
     @ObservedObject var model: ConversationViewModel
 
+    let showGuide: () -> Void
+
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                ViewThatFits { Text("AI Companion").fixedSize(); EmptyView() }
-                Spacer()
-                Circle()
-                    .fill(model.models.isEmpty ? Color.orange : .green)
-                    .frame(width: 8, height: 8)
-                Text(model.status)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                if !model.models.isEmpty {
+            HStack(spacing: 10) {
+                switch model.connection {
+                case .checking:
+                    ProgressView().controlSize(.small)
+                    Text("Checking Ollama…")
+                case .connected:
+                    Label("Ollama", systemImage: "checkmark.circle.fill")
+                        .labelStyle(.titleAndIcon)
+                        .symbolRenderingMode(.multicolor)
+                        .accessibilityLabel("Ollama connected")
                     LocalModelPicker(model: model)
                         .labelsHidden()
-                        .frame(minWidth: 110, idealWidth: 150, maxWidth: 180)
+                        .frame(minWidth: 110, idealWidth: 156, maxWidth: 190)
+                case .offline, .empty:
+                    Label(model.connection == .offline ? "Ollama offline" : "No local models",
+                          systemImage: "exclamationmark.triangle.fill")
+                        .symbolRenderingMode(.multicolor)
+                    Button("Set Up Ollama", action: showGuide)
                 }
+                Spacer(minLength: 2)
                 Button {
                     Task { await model.refreshModels() }
                 } label: {
                     Image(systemName: "arrow.clockwise")
                 }
+                .disabled(model.refreshing)
+                .accessibilityLabel("Refresh Ollama connection and models")
                 .help("Refresh Ollama connection and models")
                 HistoryControls(model: model, compact: true)
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 14)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
             Divider()
         }
     }
@@ -70,6 +80,7 @@ struct HistoryControls: View {
             if compact {
                 Menu { actions } label: { Image(systemName: "clock.arrow.circlepath") }
                     .fixedSize()
+                    .accessibilityLabel("Manage conversation history")
                     .help("Conversation history")
             } else {
                 actions
