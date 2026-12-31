@@ -192,11 +192,22 @@ struct Recovery {
         try fresh.handleSelection(a)
         precondition(fresh.currentSession?.messages.isEmpty == true)
 
-        var received = false
-        watcher.onSelectionChanged = { received = $0.selectedCode == b.selectedCode }
-        try encoder.encode(b).write(to: selectionURL)
-        for _ in 0..<100 where !received { try await Task.sleep(for: .milliseconds(20)) }
-        precondition(received, "Selection handoff must still work after deletion")
+        precondition(history.editorInvocation == 0)
+        let handoff = ConversationViewModel(engine: fresh, watcher: watcher) { _, _, _ in "ready" }
+        precondition(handoff.editorInvocation == 0)
+        watcher.onSelectionChanged?(selection("  "))
+        precondition(handoff.editorInvocation == 0)
+        for _ in 0..<2 {
+            let before = handoff.editorInvocation
+            try encoder.encode(b).write(to: selectionURL)
+            for _ in 0..<100 where handoff.editorInvocation == before {
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            precondition(handoff.editorInvocation > before && handoff.selectedCode == b.selectedCode)
+        }
+        let beforeResume = handoff.editorInvocation
+        handoff.resume(handoff.history.first { $0.selectedCode == a.selectedCode }!.id)
+        precondition(handoff.editorInvocation == beforeResume)
         watcher.stop()
         print("Recovery, actions, streaming, cancellation, retry and history deletion passed")
     }

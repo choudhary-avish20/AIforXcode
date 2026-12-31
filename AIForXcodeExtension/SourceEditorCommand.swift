@@ -1,5 +1,6 @@
 import Foundation
 import XcodeKit
+import AppKit
 
 final class SourceEditorCommand: NSObject, XCSourceEditorCommand {
     func perform(
@@ -30,7 +31,21 @@ final class SourceEditorCommand: NSObject, XCSourceEditorCommand {
         )
         do {
             try SelectionPublisher.publish(selection)
-            completionHandler(nil)
+            let workspace = NSWorkspace.shared
+            let identifier = "com.avishC.AI-Companion"
+            // Prefer the running build when several copies are registered.
+            guard let url = NSRunningApplication.runningApplications(withBundleIdentifier: identifier).first?.bundleURL
+                    ?? workspace.urlForApplication(withBundleIdentifier: identifier) else {
+                completionHandler(NSError(domain: identifier, code: 1, userInfo: [
+                    NSLocalizedDescriptionKey: "Run AI Companion once so macOS can locate it."
+                ]))
+                return
+            }
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.activates = true
+            workspace.openApplication(at: url, configuration: configuration) { _, error in
+                completionHandler(error)
+            }
         } catch {
             print("Failed to publish selection:", error)
             completionHandler(error)

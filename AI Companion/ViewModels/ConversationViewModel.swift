@@ -3,6 +3,7 @@ import Foundation
 
 @MainActor
 final class ConversationViewModel: ObservableObject {
+    @Published private(set) var editorInvocation = 0
     @Published private(set) var selectedCode = ""
     @Published private(set) var selectedLanguage = "Swift"
     @Published private(set) var entries: [String] = []
@@ -141,7 +142,10 @@ final class ConversationViewModel: ObservableObject {
         self.generate = generate
         self.watcher = watcher
         watcher?.onSelectionChanged = { [weak self] selection in
-            self?.handleSelection(selection)
+            // Only live editor events should request focus, including repeated snippets.
+            guard let self, !selection.selectedCode.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            self.handleSelection(selection)
+            self.editorInvocation += 1
         }
         watcher?.start()
         if let selection = watcher?.loadCurrentSelection() {

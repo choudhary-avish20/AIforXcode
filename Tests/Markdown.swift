@@ -29,8 +29,11 @@ enum MarkdownChecks {
         precondition(highlighted.runs.filter { $0.foregroundColor != nil }.count >= 5)
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
-        precondition(CodeBlockView.copy(code.source, to: board))
+        precondition(CopyCodeButton.copy(code.source, to: board))
         precondition(board.string(forType: .string) == source)
+        let selection = "\n  " + source + "\n"
+        precondition(CopyCodeButton.copy(selection, to: board))
+        precondition(board.string(forType: .string) == selection)
     }
 
     static func streaming() {

@@ -97,9 +97,8 @@ struct MarkdownReply: View, Equatable {
     }
 }
 
-struct CodeBlockView: View {
+struct CopyCodeButton: View {
     let source: String
-    let language: String
     @State private var copied = false
 
     static func copy(_ source: String, to board: NSPasteboard) -> Bool {
@@ -108,22 +107,37 @@ struct CodeBlockView: View {
     }
 
     var body: some View {
+        Button {
+            copied = Self.copy(source, to: .general)
+        } label: {
+            Label(copied ? "Copied" : "Copy code", systemImage: copied ? "checkmark" : "doc.on.doc")
+                .labelStyle(.titleAndIcon)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .fixedSize()
+        .help("Copy the entire code block as plain text")
+        .task(id: copied) {
+            guard copied else { return }
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            copied = false
+        }
+        .onChange(of: source) { copied = false }
+    }
+}
+
+struct CodeBlockView: View {
+    let source: String
+    let language: String
+
+    var body: some View {
         VStack(spacing: 8) {
             HStack {
                 Text(language.isEmpty ? "Code" : language)
                     .font(.caption.monospaced())
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button(copied ? "Copied" : "Copy code", systemImage: copied ? "checkmark" : "doc.on.doc") {
-                    copied = Self.copy(source, to: .general)
-                }
-                .buttonStyle(.borderless)
-                .task(id: copied) {
-                    guard copied else { return }
-                    try? await Task.sleep(for: .seconds(2))
-                    copied = false
-                }
-                .onChange(of: source) { copied = false }
+                CopyCodeButton(source: source)
             }
             ScrollView(.horizontal) {
                 Text(language.isEmpty || language.lowercased() == "swift"

@@ -1,6 +1,6 @@
 # AIForXcode · Final v1 roadmap
 
-**M3 is underway — finish Markdown, Swift highlighting and code copying.** The [v1 scope](v1-scope.md) defines what ships. All three [deferred improvements](improvements.md) are included in M3.
+**M3 is underway — add menu bar access and keyboard shortcuts next.** The [v1 scope](v1-scope.md) defines what ships. All three [deferred improvements](improvements.md) are included in M3.
 
 | Milestone | Status | Exit criteria |
 | --- | --- | --- |
@@ -23,8 +23,9 @@ Build in this order so each change can be checked against the working conversati
 
 - [x] **Window and layout.** Replace the fixed 580 × 620 layout with a resizable native window, collapsible sidebar, compact snippet preview, scrolling transcript and pinned composer. Check narrow and wide layouts with long code.
 - [x] **History and suggestions.** Resume chats without Xcode, including after relaunch. Verify selection identity, draft preservation, visible action prompts and isolation during streaming. Repeat both M2 checks with the sidebar visible.
-- [ ] **Reading experience.** Render Markdown and highlight Swift. Verify streaming, indentation, copying, cancellation and retry with a multiline response. Check saved replies after relaunch.
-- [ ] **Mac integration and onboarding.** Finish window activation, floating behavior, menu bar access, shortcuts, setup, settings, app icon and state design. Test keyboard navigation, both appearances and first launch without Ollama.
+- [x] **Reading experience.** Render Markdown and highlight Swift. Verify streaming, indentation, copying, cancellation and retry with a multiline response. Check saved replies after relaunch.
+- [x] **Window activation and floating.** Verified launching, bringing forward, unhiding, restoring from minimized, toggling the pin and reopening the same snippet from Xcode.
+- [ ] **Remaining Mac integration and onboarding.** Finish menu bar access, shortcuts, setup, settings, app icon and state design. Test keyboard navigation, both appearances and first launch without Ollama.
 
 ## M4 · Release
 
